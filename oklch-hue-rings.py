@@ -382,7 +382,7 @@ def wheel_page(title, data, note, namehead="color", small=(), squares=(), inner=
            r"\node[anchor=west,font=\sffamily\bfseries\large] at (-10.3,11.6) {%s};" % title,
            r"\node[anchor=west,font=\sffamily\small] at (-10.3,10.95) {Angle = hue. Distance from the center = chroma. "
            r"Solid gray outline: the most vivid color a screen can show at each hue. "
-           r"Dashed outline: the most vivid color any real surface can have in daylight.};"]
+           r"Dashed outline: the most vivid color any real surface can have in daylight; dotted outline: one third of that.};"]
     step = 2
     edge = []
     for h in range(0, 360, step):
@@ -396,6 +396,8 @@ def wheel_page(title, data, note, namehead="color", small=(), squares=(), inner=
     out.append(r"\draw[black!45,line width=0.7pt] %s -- cycle;" % " -- ".join(edge))
     out.append(r"\draw[black!70,line width=0.7pt,dash pattern=on 3pt off 2pt] %s -- cycle;"
                % " -- ".join("(%.1f:%.3f)" % (h, C*S) for h, C in surface_limit()))
+    out.append(r"\draw[black!70,line width=0.7pt,dash pattern=on 1pt off 2pt] %s -- cycle;"
+               % " -- ".join("(%.1f:%.3f)" % (h, C*S/3) for h, C in surface_limit()))
     for h in range(0, 360, 30):
         wl = wavelength(h)
         out.append(r"\draw[black!20,line width=0.4pt] (0,0) -- (%d:%.2f);" % (h, R1))
