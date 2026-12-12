@@ -112,7 +112,7 @@ def even_wheel():
                       r"Hues are 28$^\circ$ apart from 20$^\circ$ to 300$^\circ$; the last gap, back round to red, is 80$^\circ$." % (Ls, cmin),
                       namehead="wavelength", small=c + b)
 
-def nearest_marks(rowdata):
+def nearest_marks(rowdata, skip_last=False):
     """Map (row, column) -> clock numbers whose color is nearest that swatch
     (straight-line distance in Oklab), and list the matches with distances."""
     lab = lambda L, C, h: (L, C*math.cos(math.radians(h)), C*math.sin(math.radians(h)))
@@ -122,7 +122,7 @@ def nearest_marks(rowdata):
         if C < 0.01:
             continue  # white has no hue
         d, j, k = min((math.dist(lab(L, C, h), lab(*sw)), j, k)
-                      for j, row in enumerate(rowdata) for k, sw in enumerate(row[3]))
+                      for j, row in enumerate(rowdata[:-1] if skip_last else rowdata) for k, sw in enumerate(row[3]))
         marks.setdefault((j, k), []).append(n)
         dists.append((n, name, hx, rowdata[j][0].split()[0], k*360//NH, to_hex(*rowdata[j][3][k]), d))
     return marks, dists
@@ -306,7 +306,7 @@ def variants_page(title, sub, heads, hs, ref_label, ref_cols, ref_heads=None):
             else:
                 note, it = "non-spectral", r"\itshape"
             out.append(r"\node[font=\sffamily\bfseries\small] at (%.2f,%.2f) {%s};" % (x, y+1.05, head))
-            out.append(r"\node[font=\sffamily\scriptsize] at (%.2f,%.2f) {%.1f$^\circ$};" % (x, y+0.62, h))
+            out.append(r"\node[font=\sffamily\scriptsize] at (%.2f,%.2f) {%s$^\circ$};" % (x, y+0.62, "%.0f" % h if h == round(h) else "%.1f" % h))
             out.append(r"\node[font=\sffamily\scriptsize%s] at (%.2f,%.2f) {%s};" % (it, x, y+0.25, note))
 
     def row(y, label, cols):
@@ -372,7 +372,7 @@ if __name__ == '__main__':
     cu = [cusp(h) for h in hues]
     r2.append(("free", "%.2f--%.2f" % (min(c for _, c in cu), max(c for _, c in cu)), True,
                [(L, C, h) for (L, C), h in zip(cu, hues)]))
-    m2, d2 = nearest_marks(r2)
+    m2, d2 = nearest_marks(r2, skip_last=True)  # match within the fixed-lightness rows only
     p2 = page("2. Equal lightness, maximum chroma per hue (OKLCH, sRGB gamut)",
               r"Each row: one lightness $L$, every hue as vivid as the screen allows. Last row: lightness also free. Chroma is under each hex code; the last row also shows lightness." + note,
               r"$L$", "chroma range", r2, show_chroma=True, marks=m2)
