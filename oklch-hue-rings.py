@@ -135,6 +135,89 @@ def page(title, sub, lhead, rhead, rowdata, show_chroma=False):
     out.append(r"\end{tikzpicture}")
     return out
 
+CLOCK = [("12", "white", "FFFFFF"), ("1", "red", "E40303"), ("2", "tangerine", "F45A00"),
+         ("3", "orange", "FFAA00"), ("4", "yellow", "FFED00"), ("5", "lime", "8DB813"),
+         ("6", "green", "008026"), ("7", "cyan", "00AAAA"), ("8", "azure", "0088CC"),
+         ("9", "blue", "004DFF"), ("10", "indigo", "3A34D6"), ("11", "violet", "6425CB")]
+
+def to_oklch(hx):
+    r, g, b = ((lambda c: c/12.92 if c <= 0.04045 else ((c+0.055)/1.055)**2.4)(int(hx[i:i+2], 16)/255)
+               for i in (0, 2, 4))
+    l = (0.4122214708*r + 0.5363325363*g + 0.0514459929*b)**(1/3)
+    m = (0.2119034982*r + 0.6806995451*g + 0.1073969566*b)**(1/3)
+    s = (0.0883024619*r + 0.2817188376*g + 0.6299787005*b)**(1/3)
+    a = 1.9779984951*l - 2.4285922050*m + 0.4505937099*s
+    b2 = 0.0259040371*l + 0.7827717662*m - 0.8086757660*s
+    return (0.2104542553*l + 0.7936177850*m - 0.0040720468*s, math.hypot(a, b2),
+            math.degrees(math.atan2(b2, a)) % 360)
+
+def wheel_page():
+    """Polar plot: angle = OKLCH hue, distance from center = chroma."""
+    S = 22.0            # cm per unit of chroma
+    R1, R2 = 7.5, 8.3   # hue ring
+    out = [r"\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]",
+           r"\node[anchor=west,font=\sffamily\bfseries\large] at (-10.3,11.6) {3. The 12 clock colors on the hue wheel (OKLCH)};",
+           r"\node[anchor=west,font=\sffamily\small] at (-10.3,10.95) {Angle = hue. Distance from the center = chroma. "
+           r"The gray outline is the most vivid color a screen can show at each hue.};"]
+    step = 2
+    edge = []
+    for h in range(0, 360, step):
+        L, C = cusp(h + step/2)
+        edge.append("(%.1f:%.3f)" % (h + step/2, C*S))
+        out.append(r"\definecolor{c}{HTML}{%s}\fill[c] (%d:%.2f) arc (%d:%.1f:%.2f) -- (%.1f:%.2f) arc (%.1f:%d:%.2f) -- cycle;"
+                   % (to_hex(L, C, h + step/2), h, R1, h, h+step+0.3, R1, h+step+0.3, R2, h+step+0.3, h, R2))
+    for c in (0.1, 0.2, 0.3):
+        out.append(r"\draw[black!20,line width=0.4pt] (0,0) circle (%.2f);" % (c*S))
+        out.append(r"\node[font=\sffamily\tiny,text=black!55,fill=white,inner sep=1pt] at (247:%.2f) {%.1f};" % (c*S, c))
+    out.append(r"\draw[black!45,line width=0.7pt] %s -- cycle;" % " -- ".join(edge))
+    for h in range(0, 360, 30):
+        wl = wavelength(h)
+        out.append(r"\draw[black!20,line width=0.4pt] (0,0) -- (%d:%.2f);" % (h, R1))
+        out.append(r"\node[font=\sffamily\scriptsize,align=center] at (%d:%.2f) {%d$^\circ$%s};"
+                   % (h, R2+0.6, h, r"\\%.0f nm" % wl if wl else ""))
+    h_violet, h_red = SPECTRUM[0][0], SPECTRUM[-1][0]
+    out.append(r"\draw[line width=1pt] (%.1f:%.2f) arc (%.1f:%.1f:%.2f);" % (h_violet, R2+1.3, h_violet, h_red+360, R2+1.3))
+    out.append(r"\draw[line width=1pt] (%.1f:%.2f) -- (%.1f:%.2f) (%.1f:%.2f) -- (%.1f:%.2f);"
+               % (h_violet, R2+1.1, h_violet, R2+1.5, h_red, R2+1.1, h_red, R2+1.5))
+    out.append(r"\node[font=\sffamily\scriptsize\itshape,align=center,rotate=70] at (-20:%.2f) {non-spectral hues};" % (R2+1.75))
+    data = [(n, name, hx, *to_oklch(hx)) for n, name, hx in CLOCK]
+    for n, name, hx, L, C, h in data:
+        if C > 0.01:
+            out.append(r"\draw[black!60,line width=0.5pt] (%.1f:%.2f) -- (%.1f:%.2f);" % (h, C*S, h, R2))
+    for n, name, hx, L, C, h in data:
+        pos = "(%.1f:%.3f)" % (h, C*S) if C > 0.01 else "(0,0)"
+        out.append(r"\definecolor{c}{HTML}{%s}\node[circle,fill=c,draw=black,line width=0.6pt,inner sep=0pt,"
+                   r"minimum size=0.62cm,font=\sffamily\bfseries\scriptsize,text=%s] at %s {%s};"
+                   % (hx, "black" if L > 0.66 else "white", pos, n))
+    # Table of values
+    x0, y0, dy = 11.2, 7.2, 0.75
+    cols = [(0, "west", ""), (1.0, "west", "color"), (3.1, "west", "hex"), (5.6, "east", "$L$"),
+            (6.9, "east", "$C$"), (8.2, "east", "hue"), (10.2, "east", "gap to next")]
+    for dx, anc, head in cols:
+        out.append(r"\node[anchor=%s,font=\sffamily\bfseries\small] at (%.2f,%.2f) {%s};" % (anc, x0+dx, y0, head))
+    out.append(r"\draw[line width=0.5pt] (%.2f,%.2f) -- ++(10.4,0);" % (x0-0.1, y0-0.38))
+    chrom = [d for d in data if d[4] > 0.01]
+    for j, (n, name, hx, L, C, h) in enumerate(data):
+        y = y0 - (j+1)*dy
+        if C > 0.01:
+            i = chrom.index((n, name, hx, L, C, h))
+            gap = (chrom[(i+1) % len(chrom)][5] - h) % 360
+            hs, gs = "%.0f$^\\circ$" % h, "%.0f$^\\circ$" % gap
+        else:
+            hs, gs = "--", "--"
+        out.append(r"\definecolor{c}{HTML}{%s}\node[circle,fill=c,draw=black,line width=0.5pt,inner sep=0pt,minimum size=0.55cm,"
+                   r"font=\sffamily\bfseries\scriptsize,text=%s] at (%.2f,%.2f) {%s};"
+                   % (hx, "black" if L > 0.66 else "white", x0+0.3, y, n))
+        for (dx, anc, _), txt in zip(cols[1:], (name, r"\texttt{%s}" % hx, "%.2f" % L, "%.2f" % C, hs, gs)):
+            out.append(r"\node[anchor=%s,font=\sffamily\small] at (%.2f,%.2f) {%s};" % (anc, x0+dx, y, txt))
+    yb = y0 - 13*dy - 0.2
+    out.append(r"\node[anchor=north west,font=\sffamily\small,text width=10.2cm,align=left] at (%.2f,%.2f) "
+               r"{Evenly spaced, the 11 hues would be %.0f$^\circ$ apart.\\[4pt] White has no hue, so it sits at the center.\\[4pt] "
+               r"Wavelengths around the rim are the single-wavelength light with that hue.};" % (x0-0.1, yb, 360/len(chrom)))
+    out.append(r"\end{tikzpicture}")
+    return out
+
+
 if __name__ == '__main__':
     hues = [k*360/NH for k in range(NH)]
     p1 = page("1. Equal lightness and equal chroma (OKLCH, sRGB gamut)",
@@ -155,7 +238,7 @@ if __name__ == '__main__':
               r"$L$", "chroma range", r2, show_chroma=True)
     hdr = ["% Generated by oklch-hue-rings.py -- do not edit by hand.",
            r"\documentclass[tikz,border=0.5in]{standalone}", r"\begin{document}"]
-    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + [r"\end{document}"]) + '\n')
+    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + wheel_page() + [r"\end{document}"]) + '\n')
     for L, C, h in rows:
         print(f"L={L:.2f} C={C:.3f} limited at hue {h:.0f}")
     print("peak:", max((ring_chroma(L/1000)[0], L/1000) for L in range(700, 820, 2)))
