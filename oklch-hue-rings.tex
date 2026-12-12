@@ -2017,7 +2017,19 @@
 \draw[white,line width=1.2pt] (24.10,-9.70) rectangle ++(1.00,-1.00);
 \draw[line width=1.2pt,dash pattern=on 2.5pt off 2.5pt] (24.10,-9.70) rectangle ++(1.00,-1.00);
 \node[rectangle,fill=white,draw=black,line width=0.5pt,text=black,inner sep=0pt,minimum size=0.32cm,font=\sffamily\bfseries\tiny] at (24.60,-10.80) {11};
-\node[anchor=north west,font=\sffamily\small,align=left] at (0,-18.35) {Solid outline, round badge on top: the swatch nearest each numbered clock color.\\[3pt]Dashed outline, square badge below: the swatch nearest each evenly spaced hue at its most vivid (diagram 5, row A).\\[3pt]Matches are made within the fixed-lightness rows only, not the last row.};
+\fill (2.20,0.03) -- ++(-0.11,0.17) -- ++(0.22,0) -- cycle;
+\fill (2.20,-18.03) -- ++(-0.11,-0.17) -- ++(0.22,0) -- cycle;
+\node[circle,fill=black,text=white,inner sep=0pt,minimum size=0.42cm,font=\sffamily\bfseries\scriptsize] at (2.20,-18.45) {R};
+\fill (7.96,0.03) -- ++(-0.11,0.17) -- ++(0.22,0) -- cycle;
+\fill (7.96,-18.03) -- ++(-0.11,-0.17) -- ++(0.22,0) -- cycle;
+\node[circle,fill=black,text=white,inner sep=0pt,minimum size=0.42cm,font=\sffamily\bfseries\scriptsize] at (7.96,-18.45) {Y};
+\fill (13.64,0.03) -- ++(-0.11,0.17) -- ++(0.22,0) -- cycle;
+\fill (13.64,-18.03) -- ++(-0.11,-0.17) -- ++(0.22,0) -- cycle;
+\node[circle,fill=black,text=white,inner sep=0pt,minimum size=0.42cm,font=\sffamily\bfseries\scriptsize] at (13.64,-18.45) {G};
+\fill (19.88,0.03) -- ++(-0.11,0.17) -- ++(0.22,0) -- cycle;
+\fill (19.88,-18.03) -- ++(-0.11,-0.17) -- ++(0.22,0) -- cycle;
+\node[circle,fill=black,text=white,inner sep=0pt,minimum size=0.42cm,font=\sffamily\bfseries\scriptsize] at (19.88,-18.45) {B};
+\node[anchor=north west,font=\sffamily\small,align=left] at (0,-18.90) {Solid outline, round badge on top: the swatch nearest each numbered clock color.\\[3pt]Dashed outline, square badge below: the swatch nearest each evenly spaced hue at its most vivid (diagram 5, row A).\\[3pt]Matches are made within the fixed-lightness rows only, not the last row.\\[3pt]Pointers on the top and bottom edges, lettered R, Y, G, B: the hues people judge to be pure red, yellow, green and blue (20$^\circ$, 92$^\circ$, 163$^\circ$, 241$^\circ$).};
 \end{tikzpicture}
 \begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]
 \node[anchor=west,font=\sffamily\bfseries\large] at (-10.3,11.6) {3. The 12 clock colors on the hue wheel (OKLCH)};
