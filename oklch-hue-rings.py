@@ -513,6 +513,8 @@ def series_graph(num=17, lightness=False):
               ("Miller's 11 (estimated)", "CC79A7", True, pts(hx for lab, name, hx in MILLER)),
               ("Itten's 12", "D55E00", True, pts(hx for lab, name, hx in ITTEN)),
               ("Munsell's 10 (value 5, chroma 6)", "009E73", True, pts(hx for lab, name, hx in MUNSELL))]
+    if lightness:   # the lightness graph leaves Munsell out
+        series = series[:-1]
     for i, (name, col, closed, p) in enumerate(series):
         out.append(r"\definecolor{s%d}{HTML}{%s}" % (i, col))
     out.append(r"\begin{scope}")
@@ -545,8 +547,9 @@ def series_graph(num=17, lightness=False):
                r"{Black markers R, Y, G, B and dotted verticals: the hues people judge to be pure red, yellow, green and blue. "
                r"Numbers along the top are the wavelength (nm) of the single-wavelength light with that hue.\\[3pt]"
                r"Miller's colors are rough estimates sampled from a video frame of a printed reconstruction. "
-               r"Itten's are a common screen rendering of his printed wheel. Munsell's are his middle samples converted to screen colors. "
-               r"Miller, Itten and Munsell are full circles, so their lines continue off the right edge and back in on the left.};" % W)
+               r"Itten's are a common screen rendering of his printed wheel. %s are full circles, "
+               r"so their lines continue off the right edge and back in on the left.};"
+               % (W, "Miller and Itten" if lightness else "Munsell's are his middle samples converted to screen colors. Miller, Itten and Munsell"))
     out.append(r"\end{tikzpicture}")
     return out
 
