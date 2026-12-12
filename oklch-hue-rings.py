@@ -280,19 +280,22 @@ def series_wheel():
     out.append(r"\end{tikzpicture}")
     return out
 
-def lightness_disk():
+def lightness_disk(num, white_center=False):
     """Diagram 2 bent into a disk: angle = hue, distance from the center =
-    lightness (black in the middle, white at the rim), every point as vivid
-    as the screen allows."""
+    lightness, every point as vivid as the screen allows. Black is in the
+    middle and white at the rim, or the other way round with white_center."""
     R = 8.0
+    rad = (lambda L: (1-L)*R) if white_center else (lambda L: L*R)
+    inner, outer = ("white", "black") if white_center else ("black", "white")
     out = [r"\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]",
-           r"\node[anchor=west,font=\sffamily\bfseries\large] at (-10.3,11.6) {12. Lightness disk: black at the center, white at the rim (OKLCH, sRGB gamut)};",
-           r"\node[anchor=west,font=\sffamily\small] at (-10.3,10.95) {Angle = hue. Distance from the center = lightness. "
+           r"\node[anchor=west,font=\sffamily\bfseries\large] at (-10.3,11.6) {%d. Lightness disk: %s at the center, %s at the rim (OKLCH, sRGB gamut)};" % (num, inner, outer),
+           r"\node[anchor=west,font=\sffamily\small] at (-10.3,10.95) {Angle = hue. Distance from the center = %s. "
+           % ("darkness (lightness falls from 1 at the center to 0 at the rim)" if white_center else "lightness"),
            r"Every point is the most vivid color a screen can show at that hue and lightness (diagram 2 as a disk).};"]
     hstep, n = 3, 40
     # Painted from the rim inward as whole pie slices, so inner rings cover outer ones and no seams show.
     for j in reversed(range(n)):
-        L = (j+0.5)/n
+        L = 1-(j+0.5)/n if white_center else (j+0.5)/n
         r1 = (j+1)/n*R
         for h in range(0, 360, hstep):
             hx = to_hex(L, max_chroma(L, h+hstep/2), h+hstep/2)
@@ -300,8 +303,8 @@ def lightness_disk():
                        % (hx, h, r1, h, h+hstep+0.4, r1))
     out.append(r"\draw[black!40,line width=0.5pt] (0,0) circle (%.2f);" % (R+0.02))
     for L in (0.2, 0.4, 0.6, 0.8):
-        out.append(r"\draw[white,opacity=0.35,line width=0.4pt] (0,0) circle (%.2f);" % (L*R))
-        out.append(r"\node[font=\sffamily\tiny,text=white,fill=black,fill opacity=0.45,text opacity=1,inner sep=1pt] at (345:%.2f) {%.1f};" % (L*R, L))
+        out.append(r"\draw[white,opacity=0.35,line width=0.4pt] (0,0) circle (%.2f);" % rad(L))
+        out.append(r"\node[font=\sffamily\tiny,text=white,fill=black,fill opacity=0.45,text opacity=1,inner sep=1pt] at (345:%.2f) {%.1f};" % (rad(L), L))
     for h in range(0, 360, 30):
         wl = wavelength(h)
         out.append(r"\draw[black!50,line width=0.4pt] (%d:%.2f) -- (%d:%.2f);" % (h, R+0.05, h, R+0.2))
@@ -319,16 +322,18 @@ def lightness_disk():
                    % (h, R+0.5 if h % 30 > 4 and h % 30 < 26 else R+1.25, lab))
     clock = [(n_, hx, *to_oklch(hx)) for n_, name, hx in CLOCK[1:]]
     even = [(str(i+1), to_hex(L, C, h), L, C, h) for i, (L, C, h) in enumerate(variants(EVEN_HUES)[2][0][1])]
-    path = lambda rows: " -- ".join("(%.1f:%.3f)" % (h, L*R) for n_, hx, L, C, h in rows)
+    path = lambda rows: " -- ".join("(%.1f:%.3f)" % (h, rad(L)) for n_, hx, L, C, h in rows)
     out.append(r"\draw[white,line width=3pt,line join=round] %s;" % path(even))
     out.append(r"\draw[black,line width=1.3pt,line join=round,dash pattern=on 5pt off 2.5pt] %s;" % path(even))
     out.append(r"\draw[white,line width=3pt,line join=round] %s;" % path(clock))
     out.append(r"\draw[black,line width=1.3pt,line join=round] %s;" % path(clock))
-    for rows, shape, size in ((even, "rectangle", "0.7cm"), (clock, "circle", "0.56cm")):
+    # With white in the center the light colors crowd together, so the markers are smaller there.
+    sizes = ("0.44cm", "0.38cm", r"\tiny") if white_center else ("0.7cm", "0.56cm", r"\scriptsize")
+    for rows, shape, size in ((even, "rectangle", sizes[0]), (clock, "circle", sizes[1])):
         for n_, hx, L, C, h in rows:
             out.append(r"\definecolor{c}{HTML}{%s}\node[%s,fill=c,draw=black,line width=0.6pt,inner sep=0pt,minimum size=%s,"
-                       r"font=\sffamily\bfseries\scriptsize,text=%s] at (%.1f:%.3f) {%s};"
-                       % (hx, shape, size, "black" if L > 0.66 else "white", h, L*R, n_))
+                       r"font=\sffamily\bfseries%s,text=%s] at (%.1f:%.3f) {%s};"
+                       % (hx, shape, size, sizes[2], "black" if L > 0.66 else "white", h, rad(L), n_))
     x0 = 11.0
     out.append(r"\draw[black,line width=1.3pt] (%.2f,6.0) -- ++(1.4,0);" % x0)
     out.append(r"\node[anchor=west,font=\sffamily\small] at (%.2f,6.0) {Clock colors (circles), in their actual colors};" % (x0+1.6))
@@ -336,10 +341,11 @@ def lightness_disk():
     out.append(r"\node[anchor=west,font=\sffamily\small] at (%.2f,5.3) {Evenly spaced hues (squares), at their most vivid};" % (x0+1.6))
     out.append(r"\node[anchor=north west,font=\sffamily\small,text width=9.5cm,align=left] at (%.2f,4.7) "
                r"{Markers R, Y, G, B on the rim: the hues people judge to be pure red, yellow, green and blue.\\[4pt]"
-               r"White (clock 12) has no hue: it is the whole rim. Black is the center point.\\[4pt]"
+               r"White (clock 12) has no hue: it is the %s. Black is the %s.\\[4pt]"
                r"Hex, lightness, chroma and hue for both series are in the tables on diagram 11.\\[4pt]"
                r"A clock circle that blends into the disk is as vivid as the screen allows at that hue and lightness; "
-               r"one that stands out as duller (lime, green, cyan, azure) is less vivid than it could be.};" % (x0-0.1))
+               r"one that stands out as duller (lime, green, cyan, azure) is less vivid than it could be.};"
+               % (x0-0.1, *(("center point", "whole rim") if white_center else ("whole rim", "center point"))))
     out.append(r"\end{tikzpicture}")
     return out
 
@@ -780,7 +786,7 @@ if __name__ == '__main__':
               axis_marks=[(lab, h) for lab, name, h in UNIQUE])
     hdr = ["% Generated by oklch-hue-rings.py -- do not edit by hand.",
            r"\documentclass[tikz,border=0.5in]{standalone}", r"\begin{document}"]
-    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + landmarks_wheel() + wavelength_page() + frequency_page() + combined_wheel() + series_wheel() + lightness_disk() + [r"\end{document}"]) + '\n')
+    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + landmarks_wheel() + wavelength_page() + frequency_page() + combined_wheel() + series_wheel() + lightness_disk(12) + lightness_disk(13, white_center=True) + [r"\end{document}"]) + '\n')
     for label, d in (("page 1", d1), ("page 2", d2), ("page 2 even", d2e)):
         print(label)
         for n, name, hx, row, col, sw, dist in d:
