@@ -1,0 +1,29 @@
+% 64 hex color swatches: four 4x4 blocks, one per red level (F, A, 5, 0).
+% Within a block, rows step green (F, A, 5, 0) and columns step blue (0, 5, A, F).
+\documentclass[tikz,border=0.5in]{standalone}
+
+\def\cell{1.4}  % swatch size (cm)
+\def\pad{0.14}  % space between swatches (cm)
+\def\gap{0.6}   % extra space between blocks (cm)
+
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\pgfmathsetmacro{\step}{\cell+\pad}
+\pgfmathsetmacro{\block}{4*\cell+3*\pad+\gap}
+\foreach \R/\r [count=\i from 0] in {F/255,A/170,5/85,0/0} {
+  \foreach \G/\g [count=\j from 0] in {F/255,A/170,5/85,0/0} {
+    \foreach \B/\b [count=\k from 0] in {0/0,5/85,A/170,F/255} {
+      \definecolor{sw}{RGB}{\r,\g,\b}
+      \pgfmathsetmacro{\lum}{0.2126*\r+0.7152*\g+0.0722*\b}
+      \pgfmathsetmacro{\txt}{\lum>115 ? "black" : "white"}
+      \pgfmathsetmacro{\x}{\k*\step}
+      \pgfmathsetmacro{\y}{-\i*\block-\j*\step}
+      \filldraw[fill=sw,draw=black!25,line width=0.4pt]
+        (\x,\y) rectangle ++(\cell,-\cell);
+      \node[text=\txt,font=\sffamily\bfseries]
+        at (\x+\cell/2,\y-\cell/2) {\R\G\B};
+    }
+  }
+}
+\end{tikzpicture}
+\end{document}
