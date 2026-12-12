@@ -89,6 +89,29 @@ def wavelength(h):
 
 W = 1.2  # swatch size (cm)
 
+def clock_wheel():
+    return wheel_page("3. The 12 clock colors on the hue wheel (OKLCH)",
+                      [(n, name, hx, *to_oklch(hx)) for n, name, hx in CLOCK],
+                      r"Evenly spaced around the whole wheel, the 11 hues would be 33$^\circ$ apart.\\[4pt] "
+                      r"White has no hue, so it sits at the center.\\[4pt] "
+                      r"Wavelengths around the rim are the single-wavelength light with that hue.")
+
+def even_wheel():
+    hs = EVEN_HUES
+    Ls, cmin, rows = variants(hs)
+    a, b, c = (cols for label, cols in rows)
+    names = []
+    for h in hs:
+        wl = wavelength(h)
+        names.append(r"$\approx$ %.0f nm" % wl if wl else (r"$\approx$ 700 nm" if h < 180 else "past 400 nm"))
+    return wheel_page("6. The evenly spaced hues on the hue wheel (OKLCH)",
+                      [(str(i+1), names[i], to_hex(*a[i]), *a[i]) for i in range(len(hs))],
+                      r"Numbered dots: version A, the most vivid color at each hue, so each sits on the gray outline.\\[4pt] "
+                      r"Small dots: versions B and C, at one shared lightness (%.3f). C dots all sit at chroma %.3f; "
+                      r"where B is no more vivid than that, the two dots coincide.\\[4pt] "
+                      r"Hues are 28$^\circ$ apart from 20$^\circ$ to 300$^\circ$; the last gap, back round to red, is 80$^\circ$." % (Ls, cmin),
+                      namehead="wavelength", small=c + b)
+
 def nearest_marks(rowdata):
     """Map (row, column) -> clock numbers whose color is nearest that swatch
     (straight-line distance in Oklab), and list the matches with distances."""
@@ -171,12 +194,14 @@ def to_oklch(hx):
     return (0.2104542553*l + 0.7936177850*m - 0.0040720468*s, math.hypot(a, b2),
             math.degrees(math.atan2(b2, a)) % 360)
 
-def wheel_page():
-    """Polar plot: angle = OKLCH hue, distance from center = chroma."""
+def wheel_page(title, data, note, namehead="color", small=()):
+    """Polar plot: angle = OKLCH hue, distance from center = chroma.
+    data: (label, name, hex, L, C, h) per numbered dot; small: extra
+    unlabelled (L, C, h) colors drawn as small dots."""
     S = 22.0            # cm per unit of chroma
     R1, R2 = 7.5, 8.3   # hue ring
     out = [r"\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]",
-           r"\node[anchor=west,font=\sffamily\bfseries\large] at (-10.3,11.6) {3. The 12 clock colors on the hue wheel (OKLCH)};",
+           r"\node[anchor=west,font=\sffamily\bfseries\large] at (-10.3,11.6) {%s};" % title,
            r"\node[anchor=west,font=\sffamily\small] at (-10.3,10.95) {Angle = hue. Distance from the center = chroma. "
            r"The gray outline is the most vivid color a screen can show at each hue.};"]
     step = 2
@@ -200,7 +225,9 @@ def wheel_page():
     out.append(r"\draw[line width=1pt] (%.1f:%.2f) -- (%.1f:%.2f) (%.1f:%.2f) -- (%.1f:%.2f);"
                % (h_violet, R2+1.1, h_violet, R2+1.5, h_red, R2+1.1, h_red, R2+1.5))
     out.append(r"\node[font=\sffamily\scriptsize\itshape,align=center,rotate=70] at (-20:%.2f) {non-spectral hues};" % (R2+1.75))
-    data = [(n, name, hx, *to_oklch(hx)) for n, name, hx in CLOCK]
+    for L, C, h in small:
+        out.append(r"\definecolor{c}{HTML}{%s}\node[circle,fill=c,draw=black,line width=0.4pt,inner sep=0pt,minimum size=0.3cm] at (%.1f:%.3f) {};"
+                   % (to_hex(L, C, h), h, C*S))
     for n, name, hx, L, C, h in data:
         if C > 0.01:
             out.append(r"\draw[black!60,line width=0.5pt] (%.1f:%.2f) -- (%.1f:%.2f);" % (h, C*S, h, R2))
@@ -211,7 +238,7 @@ def wheel_page():
                    % (hx, "black" if L > 0.66 else "white", pos, n))
     # Table of values
     x0, y0, dy = 11.2, 7.2, 0.75
-    cols = [(0, "west", ""), (1.0, "west", "color"), (3.1, "west", "hex"), (5.6, "east", "$L$"),
+    cols = [(0, "west", ""), (1.0, "west", namehead), (3.1, "west", "hex"), (5.6, "east", "$L$"),
             (6.9, "east", "$C$"), (8.2, "east", "hue"), (10.2, "east", "gap to next")]
     for dx, anc, head in cols:
         out.append(r"\node[anchor=%s,font=\sffamily\bfseries\small] at (%.2f,%.2f) {%s};" % (anc, x0+dx, y0, head))
@@ -230,13 +257,13 @@ def wheel_page():
                    % (hx, "black" if L > 0.66 else "white", x0+0.3, y, n))
         for (dx, anc, _), txt in zip(cols[1:], (name, r"\texttt{%s}" % hx, "%.2f" % L, "%.2f" % C, hs, gs)):
             out.append(r"\node[anchor=%s,font=\sffamily\small] at (%.2f,%.2f) {%s};" % (anc, x0+dx, y, txt))
-    yb = y0 - 13*dy - 0.2
-    out.append(r"\node[anchor=north west,font=\sffamily\small,text width=10.2cm,align=left] at (%.2f,%.2f) "
-               r"{Evenly spaced, the 11 hues would be %.0f$^\circ$ apart.\\[4pt] White has no hue, so it sits at the center.\\[4pt] "
-               r"Wavelengths around the rim are the single-wavelength light with that hue.};" % (x0-0.1, yb, 360/len(chrom)))
+    yb = y0 - (len(data)+1)*dy - 0.2
+    out.append(r"\node[anchor=north west,font=\sffamily\small,text width=10.2cm,align=left] at (%.2f,%.2f) {%s};" % (x0-0.1, yb, note))
     out.append(r"\end{tikzpicture}")
     return out
 
+
+EVEN_HUES = [20.0 + 28*i for i in range(11)]
 
 def variants(hs):
     """Re-color a list of hue angles three ways. Returns (shared lightness,
@@ -321,7 +348,7 @@ def clock_page():
 def even_page():
     """11 hues in equal 28-degree steps from 20 degrees (the red end of the
     spectrum) to 300 degrees (just past the violet end, about 298)."""
-    hs = [20.0 + 28*i for i in range(11)]
+    hs = EVEN_HUES
     base = [to_oklch(hx) for n, name, hx in CLOCK[1:]]
     return variants_page("5. Eleven evenly spaced hues across the spectrum (OKLCH, sRGB gamut)",
                          r"Hues run from 20$^\circ$ to 300$^\circ$ in steps of 28$^\circ$, covering the spectrum from its red end to its violet end.",
@@ -351,7 +378,7 @@ if __name__ == '__main__':
               r"$L$", "chroma range", r2, show_chroma=True, marks=m2)
     hdr = ["% Generated by oklch-hue-rings.py -- do not edit by hand.",
            r"\documentclass[tikz,border=0.5in]{standalone}", r"\begin{document}"]
-    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + wheel_page() + clock_page() + even_page() + [r"\end{document}"]) + '\n')
+    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + [r"\end{document}"]) + '\n')
     for label, d in (("page 1", d1), ("page 2", d2)):
         print(label)
         for n, name, hx, row, col, sw, dist in d:
