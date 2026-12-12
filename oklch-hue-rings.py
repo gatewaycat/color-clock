@@ -690,6 +690,94 @@ def fine_rings(num=20, step=5):
     out += [r"\end{tikzpicture}", ""]
     return out
 
+def fine_max(num=21, step=5):
+    """Diagram 2 again with hues every `step` degrees."""
+    n = 360 // step
+    CW, CH = 0.6, 1.3
+    hues = [k*step for k in range(n)]
+    lab = lambda L, C, h: (L, C*math.cos(math.radians(h)), C*math.sin(math.radians(h)))
+    data = [[(L, max_chroma(L, h), h) for h in hues] for L in LS]
+    data.append([cusp(h) + (h,) for h in hues])
+    out = [r"\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]",
+           r"\node[anchor=west,font=\sffamily\bfseries\large] at (0,2.6) {%d. Equal lightness, maximum chroma per hue, hues every %d$^\circ$ (OKLCH, sRGB gamut)};" % (num, step),
+           r"\node[anchor=west,font=\sffamily\small] at (0,1.95) {Diagram 2 with finer hue steps. Each row: one lightness $L$, every hue as vivid as the screen allows. Last row: lightness also free. "
+           r"In each swatch: hex code, then chroma; the last row also shows lightness.};",
+           r"\node[anchor=east,font=\sffamily\bfseries\small] at (-0.2,1.0) {$\approx$ nm};",
+           r"\node[anchor=east,font=\sffamily\bfseries\small] at (-0.2,0.35) {$L$};",
+           r"\node[anchor=west,font=\sffamily\bfseries\small] at (%.2f,0.35) {chroma range};" % (n*CW+0.2)]
+    nonspec = []
+    for k, h in enumerate(hues):
+        out.append(r"\node[font=\sffamily\tiny,inner sep=0pt] at (%.3f,0.35) {%d$^\circ$};" % (k*CW+CW/2, h))
+        wl = wavelength(h)
+        if wl is None:
+            nonspec.append(k)
+        else:
+            out.append(r"\node[font=\sffamily\tiny,inner sep=0pt] at (%.3f,1.0) {%.0f};" % (k*CW+CW/2, wl))
+    runs = []
+    for k in nonspec:
+        if runs and runs[-1][1] == k-1: runs[-1][1] = k
+        else: runs.append([k, k])
+    for a, b in runs:
+        out.append(r"\draw[line width=0.8pt] (%.2f,0.75) -- ++(0,0.5) (%.2f,0.75) -- ++(0,0.5) (%.2f,1.0) -- (%.2f,1.0);"
+                   % (a*CW+0.08, (b+1)*CW-0.08, a*CW+0.08, (b+1)*CW-0.08))
+        if b - a >= 3:
+            out.append(r"\node[fill=white,inner sep=2pt,font=\sffamily\scriptsize\itshape] at (%.2f,1.0) {non-spectral};" % ((a+b+1)*CW/2))
+    FH = 1.5                                  # the free row is a little taller
+    ytop = lambda j: -j*CH
+    for j, cols in enumerate(data):
+        free = j == len(data)-1
+        y, hgt = ytop(j), (FH if free else CH)
+        cs = [c for _, c, _ in cols]
+        f = r"\sffamily\small" + (r"\bfseries" if free else "")
+        out.append(r"\node[anchor=east,font=%s] at (-0.2,%.2f) {%s};" % (f, y-hgt/2, "free" if free else "%.2f" % cols[0][0]))
+        out.append(r"\node[anchor=west,font=%s] at (%.2f,%.2f) {%.2f--%.2f};" % (f, n*CW+0.2, y-hgt/2, min(cs), max(cs)))
+        for k, (L, C, h) in enumerate(cols):
+            hx = to_hex(L, C, h)
+            out.append(r"\definecolor{c}{HTML}{%s}\fill[c] (%.3f,%.2f) rectangle ++(%.3f,-%.2f);" % (hx, k*CW, y, CW+0.005, hgt+0.005))
+            tc = "black" if L > 0.66 else "white"
+            lines = [hx, "C %.3f" % C, "L %.3f" % L] if free else [hx, "%.3f" % C]
+            for i, txt in enumerate(lines):
+                out.append(r"\node[font=\ttfamily\tiny,text=%s,rotate=90,inner sep=0pt] at (%.3f,%.2f) {%s};"
+                           % (tc, k*CW+CW/2+(i-(len(lines)-1)/2)*0.19, y-hgt/2, txt))
+    def nearest(colors):
+        marks = {}
+        for num_, name, hx in colors:
+            L0, C0, h0 = to_oklch(hx)
+            if C0 < 0.01:
+                continue
+            d, j, k = min((math.dist(lab(L0, C0, h0), lab(*sw)), j, k) for j, row in enumerate(data[:-1]) for k, sw in enumerate(row))
+            marks.setdefault((j, k), []).append(num_)
+            print("  fine2 %2s %-10s %s -> L %.2f hue %d  distance %.3f" % (num_, name, hx, data[j][k][0], hues[k], d))
+        return marks
+    for (j, k), nums in nearest(CLOCK).items():
+        out.append(r"\draw[line width=1.4pt] (%.3f,%.2f) rectangle ++(%.3f,-%.2f);" % (k*CW+0.03, ytop(j)-0.03, CW-0.06, CH-0.06))
+        for i, m in enumerate(nums):
+            out.append(r"\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,"
+                       r"font=\sffamily\bfseries\tiny] at (%.3f,%.2f) {%s};" % (k*CW+CW/2+(i-(len(nums)-1)/2)*0.4, ytop(j), m))
+    even_a = variants(EVEN_HUES)[2][0][1]
+    for (j, k), nums in nearest([(str(i+1), "even", to_hex(*c)) for i, c in enumerate(even_a)]).items():
+        box = "(%.3f,%.2f) rectangle ++(%.3f,-%.2f);" % (k*CW+0.08, ytop(j)-0.1, CW-0.16, CH-0.2)
+        out.append(r"\draw[white,line width=1.2pt] " + box)
+        out.append(r"\draw[line width=1.2pt,dash pattern=on 2.5pt off 2.5pt] " + box)
+        for i, m in enumerate(nums):
+            out.append(r"\node[rectangle,fill=white,draw=black,line width=0.5pt,text=black,inner sep=0pt,minimum size=0.32cm,"
+                       r"font=\sffamily\bfseries\tiny] at (%.3f,%.2f) {%s};" % (k*CW+CW/2+(i-(len(nums)-1)/2)*0.4, ytop(j)-CH, m))
+    bottom = ytop(len(data)-1) - FH
+    for lab_, name, h in UNIQUE:
+        x = (h/step + 0.5)*CW
+        out.append(r"\fill (%.2f,0.03) -- ++(-0.11,0.17) -- ++(0.22,0) -- cycle;" % x)
+        out.append(r"\fill (%.2f,%.2f) -- ++(-0.11,-0.17) -- ++(0.22,0) -- cycle;" % (x, bottom-0.03))
+        out.append(r"\node[circle,fill=black,text=white,inner sep=0pt,minimum size=0.42cm,font=\sffamily\bfseries\scriptsize] at (%.2f,%.2f) {%s};"
+                   % (x, bottom-0.45, lab_))
+    out.append(r"\node[anchor=north west,font=\sffamily\small,align=left] at (0,%.2f) {"
+               r"Solid outline, round badge on top: the swatch nearest each numbered clock color.\\[3pt]"
+               r"Dashed outline, square badge below: the swatch nearest each evenly spaced hue at its most vivid (diagram 5, row A).\\[3pt]"
+               r"Matches are made within the fixed-lightness rows only, not the last row.\\[3pt]"
+               r"Pointers on the top and bottom edges, lettered R, Y, G, B: the hues people judge to be pure red, yellow, green and blue "
+               r"(20$^\circ$, 92$^\circ$, 163$^\circ$, 241$^\circ$).};" % (bottom-0.9))
+    out += [r"\end{tikzpicture}", ""]
+    return out
+
 def spectrum_page(title, to_x, from_x, ticks, unit, note):
     """The spectrum from red (left) to violet (right), 30 cm wide.
     to_x: wavelength (nm) -> cm; from_x: the inverse; ticks: [(label, cm)]."""
@@ -1135,7 +1223,7 @@ if __name__ == '__main__':
               axis_marks=[(lab, h) for lab, name, h in UNIQUE])
     hdr = ["% Generated by oklch-hue-rings.py -- do not edit by hand.",
            r"\documentclass[tikz,border=0.5in]{standalone}", r"\usetikzlibrary{shapes.geometric}", r"\begin{document}"]
-    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + landmarks_wheel() + wavelength_page() + frequency_page() + combined_wheel() + series_wheel() + lightness_disk(12) + lightness_disk(13, white_center=True) + series_wheel(14, vivid=True) + lightness_disk(15, vivid=True) + historic_wheel(16) + series_graph(17) + series_graph(18, lightness=True) + hue_slices(19) + fine_rings(20) + [r"\end{document}"]) + '\n')
+    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + landmarks_wheel() + wavelength_page() + frequency_page() + combined_wheel() + series_wheel() + lightness_disk(12) + lightness_disk(13, white_center=True) + series_wheel(14, vivid=True) + lightness_disk(15, vivid=True) + historic_wheel(16) + series_graph(17) + series_graph(18, lightness=True) + hue_slices(19) + fine_rings(20) + fine_max(21) + [r"\end{document}"]) + '\n')
     for label, d in (("page 1", d1), ("page 2", d2), ("page 2 even", d2e)):
         print(label)
         for n, name, hx, row, col, sw, dist in d:
