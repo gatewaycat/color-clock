@@ -145,6 +145,72 @@ def landmarks_wheel():
                       namehead="landmark", small=[to_oklch(hx) for n, name, hx in CLOCK[1:]],
                       squares={lab for lab, name, hx in SCREEN}, inner=cones, gaps=False)
 
+def spectrum_page():
+    """The spectrum laid out in equal steps of wavelength."""
+    X = lambda wl: (wl-400)*0.1            # cm
+    ybar = {w: y for w, x, y, z in CMF}
+    def lum(wl):                           # eye's brightness response, 0..1
+        w1 = int(wl//5)*5
+        return ybar[w1] + (ybar.get(w1+5, 0)-ybar[w1])*(wl-w1)/5
+    fine = [x/200 for x in range(40, 200)]
+    out = [r"\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]",
+           r"\node[anchor=west,font=\sffamily\bfseries\large] at (-5.2,4.6) {8. The spectrum in equal steps of wavelength (sRGB approximation)};",
+           r"\node[anchor=west,font=\sffamily\small] at (-5.2,3.95) {A screen cannot show true spectral colors; each wavelength is shown as "
+           r"the most vivid screen color of the same hue.};"]
+    for wl in range(400, 700, 2):
+        h = hue_of(wl+1)
+        # Strip 1: equal light power at every wavelength, so brightness follows the eye's sensitivity.
+        # A screen cannot be both very light and vivid, so lightness is capped at the hue's most vivid level.
+        C, Lc = max((max_chroma(L, h), L) for L in fine)
+        L = min(lum(wl+1)**(1/3), Lc)
+        out.append(r"\definecolor{c}{HTML}{%s}\fill[c] (%.2f,3.2) rectangle ++(0.22,-1.6);" % (to_hex(L, max_chroma(L, h), h), X(wl)))
+        # Strip 2: each hue at its most vivid.
+        L = Lc
+        out.append(r"\definecolor{c}{HTML}{%s}\fill[c] (%.2f,1.3) rectangle ++(0.22,-1.6);" % (to_hex(L, C, h), X(wl)))
+    out.append(r"\fill[white] (30,3.3) rectangle (30.3,-0.4);")
+    out.append(r"\node[anchor=east,font=\sffamily\bfseries\small,align=right] at (-0.25,2.4) {Equal light power\\at every wavelength};")
+    out.append(r"\node[anchor=east,font=\sffamily\bfseries\small,align=right] at (-0.25,0.5) {Most vivid color\\at every wavelength};")
+    for wl in range(400, 701, 20):
+        out.append(r"\draw[line width=0.5pt] (%.2f,-0.3) -- ++(0,-0.15);" % X(wl))
+        out.append(r"\node[font=\sffamily\scriptsize] at (%.2f,-0.7) {%d};" % (X(wl), wl))
+    out.append(r"\node[anchor=west,font=\sffamily\scriptsize] at (30.3,-0.7) {nm};")
+    # Marker rows
+    def lane(y, label, items, shape, fill_text):
+        out.append(r"\node[anchor=east,font=\sffamily\bfseries\small] at (-0.25,%.2f) {%s};" % (y, label))
+        out.append(r"\draw[black!25,line width=0.4pt] (0,%.2f) -- (30,%.2f);" % (y, y))
+        last = -9
+        for wl, lab, hx in sorted(items):
+            x = X(wl)
+            dy = 0.3 if x - last < 0.6 else 0     # nudge up when two markers would overlap
+            last = x if dy == 0 else last
+            L = to_oklch(hx)[0] if hx else 0
+            out.append(r"%s\node[%s,fill=%s,draw=black,line width=0.5pt,inner sep=0pt,minimum size=0.5cm,"
+                       r"font=\sffamily\bfseries\scriptsize,text=%s] at (%.2f,%.2f) {%s};"
+                       % (r"\definecolor{c}{HTML}{%s}" % hx if hx else "", shape, "c" if hx else "black",
+                          "black" if L > 0.66 else "white", x, y+dy, lab))
+    clock = [(wavelength(to_oklch(hx)[2]), n, hx) for n, name, hx in CLOCK[1:]]
+    lane(-1.6, "Clock colors", clock, "circle", None)
+    even_a = variants(EVEN_HUES)[2][0][1]
+    lane(-2.7, "Evenly spaced hues", [(wavelength(h) or (700 if h < 180 else 400), str(i+1), to_hex(*even_a[i]))
+                                      for i, h in enumerate(EVEN_HUES)], "rectangle", None)
+    lane(-3.8, "Pure hues", [(wavelength(h) or 700, lab, None) for lab, name, h in UNIQUE], "circle", None)
+    # Graph: hue angle against wavelength
+    y0, sc = -11.2, 0.02
+    out.append(r"\node[anchor=east,font=\sffamily\bfseries\small,align=right] at (-1.1,%.2f) {Hue angle\\at each wavelength};" % (y0+3))
+    for d in range(0, 301, 60):
+        out.append(r"\draw[black!20,line width=0.4pt] (0,%.2f) -- (30,%.2f);" % (y0+d*sc, y0+d*sc))
+        out.append(r"\node[anchor=east,font=\sffamily\scriptsize] at (-0.1,%.2f) {%d$^\circ$};" % (y0+d*sc, d))
+    for wl in range(400, 701, 20):
+        out.append(r"\draw[black!12,line width=0.4pt] (%.2f,%.2f) -- ++(0,6);" % (X(wl), y0))
+    out.append(r"\draw[line width=1.2pt,line join=round] %s;" % " -- ".join("(%.2f,%.3f)" % (X(w), y0+h*sc) for h, w in SPECTRUM))
+    out.append(r"\node[anchor=north west,font=\sffamily\small,text width=29cm,align=left] at (0,%.2f) "
+               r"{Where the line is steep, a small change in wavelength changes the hue a lot (orange to yellow, and cyan to blue). "
+               r"Where it is flat, hue barely changes (deep reds beyond 620 nm, greens from 510 to 550 nm, violets below 440 nm).\\[3pt]"
+               r"Even hue 11 (300$^\circ$) is just past the violet end and is drawn at 400 nm. "
+               r"Pure red (20$^\circ$) is drawn at the red end, 700 nm.};" % (y0-0.4))
+    out.append(r"\end{tikzpicture}")
+    return out
+
 def nearest_marks(rowdata, skip_last=False, colors=None):
     """Map (row, column) -> clock numbers whose color is nearest that swatch
     (straight-line distance in Oklab), and list the matches with distances."""
@@ -446,7 +512,7 @@ if __name__ == '__main__':
               axis_marks=[(lab, h) for lab, name, h in UNIQUE])
     hdr = ["% Generated by oklch-hue-rings.py -- do not edit by hand.",
            r"\documentclass[tikz,border=0.5in]{standalone}", r"\begin{document}"]
-    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + landmarks_wheel() + [r"\end{document}"]) + '\n')
+    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + landmarks_wheel() + spectrum_page() + [r"\end{document}"]) + '\n')
     for label, d in (("page 1", d1), ("page 2", d2), ("page 2 even", d2e)):
         print(label)
         for n, name, hx, row, col, sw, dist in d:
