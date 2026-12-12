@@ -251,24 +251,38 @@ def variants(hs):
         ("C. One lightness, one chroma", [(Ls, cmin, h) for h in hs]),
     ]
 
-def variants_page(title, sub, heads, hs, first_row):
-    """heads: column titles; first_row: a reference row shown above A, B and C."""
+def variants_page(title, sub, heads, hs, ref_label, ref_cols, ref_heads=None):
+    """heads: column titles for the hues hs. The reference row is shown above
+    rows A, B and C; give ref_heads if its hues differ from hs, and it gets its
+    own column labels."""
     Ls, cmin, rows = variants(hs)
-    rows = [first_row] + rows
-    CW, CH = 2.0, 1.7
+    CW, CH, GAP, HEAD = 2.0, 1.7, 0.25, 1.35
+    n = len(hs)
     out = [r"\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]",
            r"\node[anchor=west,font=\sffamily\bfseries\large] at (-5.6,2.5) {%s};" % title,
            r"\node[anchor=west,font=\sffamily\small] at (-5.6,1.85) {%s "
            r"B and C share lightness %.3f, the one where the weakest hue is strongest; C uses that weakest chroma, %.3f, for every hue.};"
            % (sub, Ls, cmin)]
-    for k, head in enumerate(heads):
-        wl = wavelength(hs[k])
-        out.append(r"\node[font=\sffamily\bfseries\small] at (%.2f,1.05) {%s};" % (k*CW+CW/2, head))
-        out.append(r"\node[font=\sffamily\scriptsize] at (%.2f,0.62) {%.1f$^\circ$};" % (k*CW+CW/2, hs[k]))
-        if wl:
-            out.append(r"\node[font=\sffamily\scriptsize] at (%.2f,0.25) {$\approx$ %.0f nm};" % (k*CW+CW/2, wl))
-    for j, (label, cols) in enumerate(rows):
-        y = -j*(CH+0.25)
+
+    def header(y, titles, hues):
+        for k, (head, h) in enumerate(zip(titles, hues)):
+            wl = wavelength(h)
+            x = k*CW + CW/2
+            # The spectrum covers hues from about 20.4 (700 nm) to 297.7 (400 nm).
+            lo, hi = SPECTRUM[-1][0], SPECTRUM[0][0]
+            if wl:
+                note, it = r"$\approx$ %.0f nm" % wl, ""
+            elif lo - 1 <= h < lo:
+                note, it = r"$\approx$ 700 nm", ""
+            elif hi < h <= hi + 5:
+                note, it = "just past 400 nm", r"\itshape"
+            else:
+                note, it = "non-spectral", r"\itshape"
+            out.append(r"\node[font=\sffamily\bfseries\small] at (%.2f,%.2f) {%s};" % (x, y+1.05, head))
+            out.append(r"\node[font=\sffamily\scriptsize] at (%.2f,%.2f) {%.1f$^\circ$};" % (x, y+0.62, h))
+            out.append(r"\node[font=\sffamily\scriptsize%s] at (%.2f,%.2f) {%s};" % (it, x, y+0.25, note))
+
+    def row(y, label, cols):
         out.append(r"\node[anchor=east,font=\sffamily\bfseries\small] at (-0.25,%.2f) {%s};" % (y-CH/2, label))
         for k, (L, C, h) in enumerate(cols):
             hx = to_hex(L, C, h)
@@ -276,9 +290,23 @@ def variants_page(title, sub, heads, hs, first_row):
             out.append(r"\definecolor{c}{HTML}{%s}\fill[c] (%.2f,%.2f) rectangle ++(%.2f,-%.2f);" % (hx, k*CW, y, CW, CH))
             for dy, txt in ((0.42, hx), (0, "L %.3f" % L), (-0.42, "C %.3f" % C)):
                 out.append(r"\node[font=\ttfamily\scriptsize,text=%s] at (%.2f,%.2f) {%s};" % (tc, k*CW+CW/2, y-CH/2+dy, txt))
+
+    y = 0.0
+    if ref_heads:   # reference row has its own hues: label it, then label the new hues below it
+        header(y, ref_heads, [h for L, C, h in ref_cols])
+        row(y, ref_label, ref_cols)
+        y -= CH + GAP + HEAD + 0.2
+        header(y, heads, hs)
+    else:
+        header(y, heads, hs)
+        row(y, ref_label, ref_cols)
+        y -= CH + GAP
+    for label, cols in rows:
+        row(y, label, cols)
+        y -= CH + GAP
     out.append(r"\end{tikzpicture}")
     print(title)
-    for label, cols in rows:
+    for label, cols in [(ref_label, ref_cols)] + rows:
         print("  " + label)
         print("     " + "  ".join("%s L%.3f C%.3f" % (to_hex(*c), c[0], c[1]) for c in cols))
     return out
@@ -288,17 +316,17 @@ def clock_page():
     return variants_page("4. The clock's 11 hues, re-colored three ways (OKLCH, sRGB gamut)",
                          "Hue angles are kept exactly.",
                          ["%s %s" % (n, name) for n, name, hx in CLOCK[1:]],
-                         [h for L, C, h in base], ("Clock colors now", base))
+                         [h for L, C, h in base], "Clock colors now", base)
 
 def even_page():
-    """11 hues in equal steps from the red end of the spectrum to the violet end."""
-    lo, hi = SPECTRUM[-1][0], SPECTRUM[0][0]
-    hs = [lo + i*(hi-lo)/10 for i in range(11)]
+    """11 hues in equal 28-degree steps from 20 degrees (the red end of the
+    spectrum) to 300 degrees (just past the violet end, about 298)."""
+    hs = [20.0 + 28*i for i in range(11)]
     base = [to_oklch(hx) for n, name, hx in CLOCK[1:]]
     return variants_page("5. Eleven evenly spaced hues across the spectrum (OKLCH, sRGB gamut)",
-                         r"Hues run from the red end of the spectrum (%.1f$^\circ$) to the violet end (%.1f$^\circ$) in 10 equal steps of %.1f$^\circ$."
-                         % (lo, hi, (hi-lo)/10),
-                         [str(i+1) for i in range(11)], hs, ("Clock colors now (for reference)", base))
+                         r"Hues run from 20$^\circ$ to 300$^\circ$ in steps of 28$^\circ$, covering the spectrum from its red end to its violet end.",
+                         [str(i+1) for i in range(11)], hs, "Clock colors now",
+                         base, ["%s %s" % (n, name) for n, name, hx in CLOCK[1:]])
 
 if __name__ == '__main__':
     hues = [k*360/NH for k in range(NH)]
