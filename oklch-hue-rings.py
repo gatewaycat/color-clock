@@ -458,8 +458,8 @@ def series_graph(num=17, lightness=False):
     """The hue wheel straightened out: hue angle across, chroma (or lightness)
     up, one line per series."""
     XS = 0.08                                # cm per degree
-    # Axis minimum and maximum, cm per unit. No series goes below lightness 0.4, so that axis starts there.
-    base, top, YS = (0.4, 1.0, 21.0) if lightness else (0.0, 0.42, 30.0)
+    # Axis minimum and maximum, cm per unit. Nothing plotted goes below lightness 0.35, so that axis starts there.
+    base, top, YS = (0.35, 1.0, 19.4) if lightness else (0.0, 0.42, 30.0)
     what = "lightness" if lightness else "chroma"
     X, Y = (lambda h: h*XS), (lambda c: (c-base)*YS)
     W, H = 360*XS, (top-base)*YS
@@ -467,13 +467,14 @@ def series_graph(num=17, lightness=False):
     out = [r"\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]",
            r"\node[anchor=west,font=\sffamily\bfseries\large] at (-1.6,%.2f) {%d. The hue wheel straightened out: %s of every series (OKLCH)};" % (H+2.6, num, what),
            r"\node[anchor=west,font=\sffamily\small] at (-1.6,%.2f) {Across = hue angle. Up = %s. Each dot is one color of a series, in its own color. %s};"
-           % (H+1.95, what, "Gray line: the lightness at which a screen shows each hue most vividly. The lightness axis starts at 0.4." if lightness else
+           % (H+1.95, what, "Gray line: the lightness at which a screen shows each hue most vividly. Dashed gray: the same for any real surface in daylight. "
+              "The lightness axis starts at 0.35." if lightness else
               "Gray line: the most vivid a screen can show. Dashed gray: the most vivid any real surface can be in daylight.")]
     # Grid, axes and the hue strip
-    for c in ((0.5, 0.6, 0.7, 0.8, 0.9, 1.0) if lightness else (0.1, 0.2, 0.3, 0.4)):
+    for c in ((0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0) if lightness else (0.1, 0.2, 0.3, 0.4)):
         out.append(r"\draw[black!15,line width=0.4pt] (0,%.2f) -- (%.2f,%.2f);" % (Y(c), W, Y(c)))
         out.append(r"\node[anchor=east,font=\sffamily\scriptsize] at (-0.15,%.2f) {%.1f};" % (Y(c), c))
-    out.append(r"\node[anchor=east,font=\sffamily\scriptsize] at (-0.15,0) {%s};" % ("%.1f" % base if base else "0"))
+    out.append(r"\node[anchor=east,font=\sffamily\scriptsize] at (-0.15,0) {%s};" % ("%.2f" % base if base else "0"))
     out.append(r"\node[font=\sffamily\small,rotate=90] at (-1.1,%.2f) {%s};" % (H/2, what))
     for h in range(0, 360, 2):
         L, C = cusp(h+1)
@@ -501,7 +502,10 @@ def series_graph(num=17, lightness=False):
     # Limits
     edge = [(h+1, cusp(h+1)[0 if lightness else 1]) for h in range(0, 360, 2)]
     out.append(r"\draw[black!40,line width=0.7pt] %s;" % " -- ".join("(%.2f,%.3f)" % (X(h), Y(c)) for h, c in edge))
-    if not lightness:
+    if lightness:
+        out.append(r"\draw[black!55,line width=0.7pt,dash pattern=on 3pt off 2pt] %s;"
+                   % " -- ".join("(%.2f,%.3f)" % (X(h), Y(v)) for h, v in surface_limit_lightness()))
+    else:
         out.append(r"\draw[black!55,line width=0.7pt,dash pattern=on 3pt off 2pt] %s;"
                    % " -- ".join("(%.2f,%.3f)" % (X(h), Y(c)) for h, c in surface_limit()))
     # Series: (name, line color, closed loop?, [(hex, value plotted, h)])
@@ -745,6 +749,7 @@ D65 = [50.0, 52.3, 54.6, 68.7, 82.8, 87.1, 91.5, 92.5, 93.4, 90.1, 86.7, 95.8, 1
        74.0, 69.7, 70.7, 71.6, 73.0, 74.3, 68.0, 61.6, 65.7, 69.9]
 
 _surface_limit = []
+_surface_limit_L = []   # lightness at which that largest chroma occurs
 
 def surface_limit(bin_deg=3):
     """Largest chroma any real surface can have at each hue, seen in daylight:
@@ -760,7 +765,7 @@ def surface_limit(bin_deg=3):
             d = D65[i] + (D65[i+1]-D65[i])*f
             bands.append([d*(CMF[i][c] + (CMF[i+1][c]-CMF[i][c])*f) for c in (1, 2, 3)])
     white_y = sum(b[1] for b in bands)
-    n, best = len(bands), {}
+    n, best, best_L = len(bands), {}, {}
     for i in range(n):
         X = Y = Z = 0.0
         for k in range(n-1):
@@ -776,8 +781,15 @@ def surface_limit(bin_deg=3):
             C = math.hypot(a, b2)
             if C > best.get(key, 0):
                 best[key] = C
+                best_L[key] = 0.2104542553*l + 0.7936177850*m - 0.0040720468*s
     _surface_limit.extend((k*bin_deg + bin_deg/2, best[k]) for k in sorted(best))
+    _surface_limit_L.extend((k*bin_deg + bin_deg/2, best_L[k]) for k in sorted(best))
     return _surface_limit
+
+def surface_limit_lightness():
+    """[(hue, lightness)]: the lightness at which a real surface of each hue is most vivid."""
+    surface_limit()
+    return _surface_limit_L
 
 def wheel_base(title):
     """The parts every chroma wheel shares: hue ring, chroma circles, screen and
