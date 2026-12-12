@@ -112,6 +112,39 @@ def even_wheel():
                       r"Hues are 28$^\circ$ apart from 20$^\circ$ to 300$^\circ$; the last gap, back round to red, is 80$^\circ$." % (Ls, cmin),
                       namehead="wavelength", small=c + b)
 
+def hue_of(wl):
+    """OKLCH hue of a single wavelength (nm)."""
+    for (h1, w1), (h2, w2) in zip(SPECTRUM, SPECTRUM[1:]):
+        if w1 <= wl <= w2:
+            return h1 + (h2-h1)*(wl-w1)/(w2-w1)
+
+# The four "unique hues": the red, yellow, green and blue that observers judge to
+# contain no trace of a neighboring hue. CIECAM02's standard values, converted
+# to OKLCH hue angles.
+UNIQUE = [("R", "unique red", 20), ("Y", "unique yellow", 92), ("G", "unique green", 163), ("B", "unique blue", 241)]
+SCREEN = [("r", "screen red", "FF0000"), ("y", "screen yellow", "FFFF00"),
+          ("g", "screen green", "00FF00"), ("b", "screen blue", "0000FF")]
+CONES = [("L", 570), ("M", 540), ("S", 445)]   # approximate peak sensitivity, nm
+
+def landmarks_wheel():
+    fine = [x/1000 for x in range(200, 1000)]
+    data = []
+    for lab, name, h in UNIQUE:      # shown at the most vivid screen color of that hue
+        C, L = max((max_chroma(L, h), L) for L in fine)
+        data.append((lab, name, to_hex(L, C, h), L, C, h))
+    data += [(lab, name, hx, *to_oklch(hx)) for lab, name, hx in SCREEN]
+    cones = [(lab, hue_of(wl)) for lab, wl in CONES]
+    cone_txt = ", ".join(r"%s $\approx$ %d nm (hue %.0f$^\circ$)" % (lab, wl, hue_of(wl)) for lab, wl in CONES)
+    return wheel_page("7. Landmarks on the hue wheel: pure hues, screen primaries and cone peaks (OKLCH)", data,
+                      r"Circles R, Y, G, B: the ``unique hues'' -- the red, yellow, green and blue that people judge to be pure, "
+                      r"with no trace of a neighboring hue (standard CIECAM02 values; individuals vary by 10$^\circ$ or more). "
+                      r"Shown at the most vivid screen color of that hue.\\[4pt] "
+                      r"Squares r, y, g, b: the screen's own pure colors.\\[4pt] "
+                      r"Black markers inside the ring: the wavelength each cone type responds to most strongly: " + cone_txt + r".\\[4pt] "
+                      r"Small dots: the 11 clock colors.",
+                      namehead="landmark", small=[to_oklch(hx) for n, name, hx in CLOCK[1:]],
+                      squares={lab for lab, name, hx in SCREEN}, inner=cones, gaps=False)
+
 def nearest_marks(rowdata, skip_last=False, colors=None):
     """Map (row, column) -> clock numbers whose color is nearest that swatch
     (straight-line distance in Oklab), and list the matches with distances."""
@@ -204,10 +237,11 @@ def to_oklch(hx):
     return (0.2104542553*l + 0.7936177850*m - 0.0040720468*s, math.hypot(a, b2),
             math.degrees(math.atan2(b2, a)) % 360)
 
-def wheel_page(title, data, note, namehead="color", small=()):
+def wheel_page(title, data, note, namehead="color", small=(), squares=(), inner=(), gaps=True):
     """Polar plot: angle = OKLCH hue, distance from center = chroma.
     data: (label, name, hex, L, C, h) per numbered dot; small: extra
-    unlabelled (L, C, h) colors drawn as small dots."""
+    unlabelled (L, C, h) colors drawn as small dots; squares: labels drawn
+    as squares; inner: (label, hue) markers just inside the hue ring."""
     S = 22.0            # cm per unit of chroma
     R1, R2 = 7.5, 8.3   # hue ring
     out = [r"\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]",
@@ -243,13 +277,18 @@ def wheel_page(title, data, note, namehead="color", small=()):
             out.append(r"\draw[black!60,line width=0.5pt] (%.1f:%.2f) -- (%.1f:%.2f);" % (h, C*S, h, R2))
     for n, name, hx, L, C, h in data:
         pos = "(%.1f:%.3f)" % (h, C*S) if C > 0.01 else "(0,0)"
-        out.append(r"\definecolor{c}{HTML}{%s}\node[circle,fill=c,draw=black,line width=0.6pt,inner sep=0pt,"
-                   r"minimum size=0.62cm,font=\sffamily\bfseries\scriptsize,text=%s] at %s {%s};"
-                   % (hx, "black" if L > 0.66 else "white", pos, n))
+        out.append(r"\definecolor{c}{HTML}{%s}\node[%s,fill=c,draw=black,line width=0.6pt,inner sep=0pt,"
+                   r"minimum size=%s,font=\sffamily\bfseries\scriptsize,text=%s] at %s {%s};"
+                   % (hx, "rectangle" if n in squares else "circle", "0.5cm" if n in squares else "0.62cm",
+                      "black" if L > 0.66 else "white", pos, n))
+    for lab, h in inner:
+        out.append(r"\draw[black,line width=0.9pt] (%.1f:%.2f) -- (%.1f:%.2f);" % (h, R1-0.25, h, R2))
+        out.append(r"\node[circle,fill=black,text=white,inner sep=0pt,minimum size=0.5cm,font=\sffamily\bfseries\scriptsize] at (%.1f:%.2f) {%s};"
+                   % (h, R1-0.45, lab))
     # Table of values
     x0, y0, dy = 11.2, 7.2, 0.75
     cols = [(0, "west", ""), (1.0, "west", namehead), (3.1, "west", "hex"), (5.6, "east", "$L$"),
-            (6.9, "east", "$C$"), (8.2, "east", "hue"), (10.2, "east", "gap to next")]
+            (6.9, "east", "$C$"), (8.2, "east", "hue")] + ([(10.2, "east", "gap to next")] if gaps else [])
     for dx, anc, head in cols:
         out.append(r"\node[anchor=%s,font=\sffamily\bfseries\small] at (%.2f,%.2f) {%s};" % (anc, x0+dx, y0, head))
     out.append(r"\draw[line width=0.5pt] (%.2f,%.2f) -- ++(10.4,0);" % (x0-0.1, y0-0.38))
@@ -262,9 +301,10 @@ def wheel_page(title, data, note, namehead="color", small=()):
             hs, gs = "%.0f$^\\circ$" % h, "%.0f$^\\circ$" % gap
         else:
             hs, gs = "--", "--"
-        out.append(r"\definecolor{c}{HTML}{%s}\node[circle,fill=c,draw=black,line width=0.5pt,inner sep=0pt,minimum size=0.55cm,"
+        out.append(r"\definecolor{c}{HTML}{%s}\node[%s,fill=c,draw=black,line width=0.5pt,inner sep=0pt,minimum size=%s,"
                    r"font=\sffamily\bfseries\scriptsize,text=%s] at (%.2f,%.2f) {%s};"
-                   % (hx, "black" if L > 0.66 else "white", x0+0.3, y, n))
+                   % (hx, "rectangle" if n in squares else "circle", "0.46cm" if n in squares else "0.55cm",
+                      "black" if L > 0.66 else "white", x0+0.3, y, n))
         for (dx, anc, _), txt in zip(cols[1:], (name, r"\texttt{%s}" % hx, "%.2f" % L, "%.2f" % C, hs, gs)):
             out.append(r"\node[anchor=%s,font=\sffamily\small] at (%.2f,%.2f) {%s};" % (anc, x0+dx, y, txt))
     yb = y0 - (len(data)+1)*dy - 0.2
@@ -394,7 +434,7 @@ if __name__ == '__main__':
                      r"Matches are made within the fixed-lightness rows only, not the last row.")
     hdr = ["% Generated by oklch-hue-rings.py -- do not edit by hand.",
            r"\documentclass[tikz,border=0.5in]{standalone}", r"\begin{document}"]
-    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + [r"\end{document}"]) + '\n')
+    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + landmarks_wheel() + [r"\end{document}"]) + '\n')
     for label, d in (("page 1", d1), ("page 2", d2), ("page 2 even", d2e)):
         print(label)
         for n, name, hx, row, col, sw, dist in d:
