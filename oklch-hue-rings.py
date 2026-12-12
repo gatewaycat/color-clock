@@ -312,17 +312,60 @@ def to_oklch(hx):
     return (0.2104542553*l + 0.7936177850*m - 0.0040720468*s, math.hypot(a, b2),
             math.degrees(math.atan2(b2, a)) % 360)
 
+# Daylight (CIE D65) relative power, 380-730 nm in 5 nm steps, matching CMF.
+D65 = [50.0, 52.3, 54.6, 68.7, 82.8, 87.1, 91.5, 92.5, 93.4, 90.1, 86.7, 95.8, 104.9, 110.9, 117.0, 117.4,
+       117.8, 116.3, 114.9, 115.4, 115.9, 112.4, 108.8, 109.1, 109.4, 108.6, 107.8, 106.3, 104.8, 106.2,
+       107.7, 106.0, 104.4, 104.2, 104.0, 102.0, 100.0, 98.2, 96.3, 96.1, 95.8, 92.2, 88.7, 89.3, 90.0,
+       89.8, 89.6, 88.6, 87.7, 85.5, 83.3, 83.5, 83.7, 81.9, 80.0, 80.1, 80.2, 81.2, 82.3, 80.3, 78.3,
+       74.0, 69.7, 70.7, 71.6, 73.0, 74.3, 68.0, 61.6, 65.7, 69.9]
+
+_surface_limit = []
+
+def surface_limit(bin_deg=3):
+    """Largest chroma any real surface can have at each hue, seen in daylight:
+    [(hue, chroma)]. The most colorful possible surfaces reflect all of one
+    band of wavelengths and none of the rest ("optimal colors"), so every such
+    band is tried and the largest chroma in each hue bin is kept."""
+    if _surface_limit:
+        return _surface_limit
+    bands = []   # light reaching the eye from each 1 nm slice of a perfect white surface
+    for i in range(len(CMF)-1):
+        for t in range(5):
+            f = t/5
+            d = D65[i] + (D65[i+1]-D65[i])*f
+            bands.append([d*(CMF[i][c] + (CMF[i+1][c]-CMF[i][c])*f) for c in (1, 2, 3)])
+    white_y = sum(b[1] for b in bands)
+    n, best = len(bands), {}
+    for i in range(n):
+        X = Y = Z = 0.0
+        for k in range(n-1):
+            b = bands[(i+k) % n]
+            X += b[0]; Y += b[1]; Z += b[2]
+            l = 0.8189330101*X + 0.3618667424*Y - 0.1288597137*Z
+            m = 0.0329845436*X + 0.9293118715*Y + 0.0361456387*Z
+            s = 0.0482003018*X + 0.2643662691*Y + 0.6338517070*Z
+            l, m, s = (math.copysign((abs(v)/white_y)**(1/3), v) for v in (l, m, s))
+            a = 1.9779984951*l - 2.4285922050*m + 0.4505937099*s
+            b2 = 0.0259040371*l + 0.7827717662*m - 0.8086757660*s
+            key = int(math.degrees(math.atan2(b2, a)) % 360 // bin_deg)
+            C = math.hypot(a, b2)
+            if C > best.get(key, 0):
+                best[key] = C
+    _surface_limit.extend((k*bin_deg + bin_deg/2, best[k]) for k in sorted(best))
+    return _surface_limit
+
 def wheel_page(title, data, note, namehead="color", small=(), squares=(), inner=(), gaps=True):
     """Polar plot: angle = OKLCH hue, distance from center = chroma.
     data: (label, name, hex, L, C, h) per numbered dot; small: extra
     unlabelled (L, C, h) colors drawn as small dots; squares: labels drawn
     as squares; inner: (label, hue) markers just inside the hue ring."""
-    S = 22.0            # cm per unit of chroma
+    S = 17.5            # cm per unit of chroma
     R1, R2 = 7.5, 8.3   # hue ring
     out = [r"\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]",
            r"\node[anchor=west,font=\sffamily\bfseries\large] at (-10.3,11.6) {%s};" % title,
            r"\node[anchor=west,font=\sffamily\small] at (-10.3,10.95) {Angle = hue. Distance from the center = chroma. "
-           r"The gray outline is the most vivid color a screen can show at each hue.};"]
+           r"Solid gray outline: the most vivid color a screen can show at each hue. "
+           r"Dashed outline: the most vivid color any real surface can have in daylight.};"]
     step = 2
     edge = []
     for h in range(0, 360, step):
@@ -330,10 +373,12 @@ def wheel_page(title, data, note, namehead="color", small=(), squares=(), inner=
         edge.append("(%.1f:%.3f)" % (h + step/2, C*S))
         out.append(r"\definecolor{c}{HTML}{%s}\fill[c] (%d:%.2f) arc (%d:%.1f:%.2f) -- (%.1f:%.2f) arc (%.1f:%d:%.2f) -- cycle;"
                    % (to_hex(L, C, h + step/2), h, R1, h, h+step+0.3, R1, h+step+0.3, R2, h+step+0.3, h, R2))
-    for c in (0.1, 0.2, 0.3):
+    for c in (0.1, 0.2, 0.3, 0.4):
         out.append(r"\draw[black!20,line width=0.4pt] (0,0) circle (%.2f);" % (c*S))
         out.append(r"\node[font=\sffamily\tiny,text=black!55,fill=white,inner sep=1pt] at (247:%.2f) {%.1f};" % (c*S, c))
     out.append(r"\draw[black!45,line width=0.7pt] %s -- cycle;" % " -- ".join(edge))
+    out.append(r"\draw[black!70,line width=0.7pt,dash pattern=on 3pt off 2pt] %s -- cycle;"
+               % " -- ".join("(%.1f:%.3f)" % (h, C*S) for h, C in surface_limit()))
     for h in range(0, 360, 30):
         wl = wavelength(h)
         out.append(r"\draw[black!20,line width=0.4pt] (0,0) -- (%d:%.2f);" % (h, R1))
