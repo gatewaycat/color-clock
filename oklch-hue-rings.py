@@ -145,13 +145,14 @@ def landmarks_wheel():
                       namehead="landmark", small=[to_oklch(hx) for n, name, hx in CLOCK[1:]],
                       squares={lab for lab, name, hx in SCREEN}, inner=cones, gaps=False)
 
-def combined_wheel():
-    """All the series on one wheel, each in its own lane, placed by hue only."""
+def combined_wheel(title="10. All the series on one hue wheel (OKLCH)", custom=None, footnote=None):
+    """Series on one wheel, each in its own lane, placed by hue only.
+    custom: [(lane name, radius, shape, [(label, hue, hex)])] to replace the default lanes."""
     R1, R2 = 7.5, 8.3
     fine = [x/1000 for x in range(200, 1000)]
     vivid = lambda h: max((max_chroma(L, h), L) for L in fine)
     out = [r"\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]",
-           r"\node[anchor=west,font=\sffamily\bfseries\large] at (-10.3,11.6) {10. All the series on one hue wheel (OKLCH)};",
+           r"\node[anchor=west,font=\sffamily\bfseries\large] at (-10.3,11.6) {%s};" % title,
            r"\node[anchor=west,font=\sffamily\small] at (-10.3,10.95) {Angle = hue. Each series has its own lane, "
            r"so markers on the same spoke have the same hue. Distance from the center means nothing here.};"]
     step = 2
@@ -185,6 +186,8 @@ def combined_wheel():
     series = [("Clock colors", 6.7, "circle", clock), ("Evenly spaced hues", 5.6, "rectangle", even),
               ("Pure hues", 4.5, "circle", pure), ("Screen primaries", 3.4, "rectangle", screen),
               ("Cone peaks", 2.3, "circle", cones)]
+    if custom:
+        series = custom
     for name, r, shape, items in series:
         out.append(r"\draw[black!30,line width=0.5pt] (0,0) circle (%.2f);" % r)
         out.append(r"\node[font=\sffamily\scriptsize\bfseries,fill=white,inner sep=2pt,rotate=70] at (340:%.2f) {%s};" % (r, name))
@@ -197,7 +200,8 @@ def combined_wheel():
             out.append(r"%s\node[%s,fill=%s,draw=black,line width=0.6pt,inner sep=0pt,minimum size=%s,"
                        r"font=\sffamily\bfseries\scriptsize,text=%s] at (%.1f:%.2f) {%s};"
                        % (r"\definecolor{c}{HTML}{%s}" % hx if hx else "", shape, "c" if hx else "black",
-                          "0.52cm" if shape == "rectangle" else "0.6cm", "black" if L > 0.66 else "white", h, r, lab))
+                          {"rectangle": "0.52cm", "circle": "0.6cm", "diamond": "0.8cm"}.get(shape, "0.68cm"),
+                          "black" if L > 0.66 else "white", h, r, lab))
     out.append(r"\node[circle,fill=white,draw=black,line width=0.6pt,inner sep=0pt,minimum size=0.6cm,"
                r"font=\sffamily\bfseries\scriptsize] at (0,0) {12};")
     # Table: hue of every marker, lane by lane
@@ -220,8 +224,8 @@ def combined_wheel():
             out.append(r"\node[anchor=west,font=\sffamily\small] at (%.2f,%.2f) {%.0f$^\circ$};" % (cx+0.5, cy, h))
         y -= 0.55*((len(items)-1)//per_row + 1) + 0.75
     out.append(r"\node[anchor=north west,font=\sffamily\small,text width=10.2cm,align=left] at (%.2f,%.2f) "
-               r"{White (12) has no hue and sits at the center.\\[4pt]Evenly spaced hues and pure hues are shown "
-               r"at the most vivid screen color of that hue.};" % (x0-0.1, y+0.3))
+               r"{%s};" % (x0-0.1, y+0.3, footnote or r"White (12) has no hue and sits at the center.\\[4pt]"
+                           r"Evenly spaced hues and pure hues are shown at the most vivid screen color of that hue."))
     out.append(r"\end{tikzpicture}")
     return out
 
@@ -376,12 +380,20 @@ MUNSELL = [("R", "5R red", "AA6765"), ("YR", "5YR yellow-red", "A46D46"), ("Y", 
            ("B", "5B blue", "2D849A"), ("PB", "5PB purple-blue", "617BA2"), ("P", "5P purple", "8A7099"),
            ("RP", "5RP red-purple", "A2697E")]
 
+# Edith Jeanblanc Miller's 11 hues (about 1950). Colors sampled from a video frame of a
+# printed reconstruction and brightened so the paper reads as white: rough estimates only.
+MILLER = [("R", "red", "FF5752"), ("RO", "red-orange", "FC9335"), ("YO", "yellow-orange", "F9B12A"),
+          ("Y", "yellow", "F1DA28"), ("YG", "yellow-green", "76B426"), ("G", "green", "23A256"),
+          ("BG", "blue-green", "1FACB1"), ("T", "turquoise", "02A7F4"), ("B", "blue", "1885F4"),
+          ("P", "purple", "5D54C4"), ("RP", "red-purple", "D345A2")]
+
 def historic_wheel(num=16):
     """Itten's 12 and Munsell's 10 on the chroma wheel, with the clock colors."""
-    out, S, R1, R2 = wheel_base("%d. Itten's 12 and Munsell's 10 on the hue wheel, with the clock colors (OKLCH)" % num)
+    out, S, R1, R2 = wheel_base("%d. Itten's 12, Munsell's 10 and Miller's 11 on the hue wheel, with the clock colors (OKLCH)" % num)
     fine = [x/1000 for x in range(200, 1000)]
     clock = [(n, name, hx, *to_oklch(hx)) for n, name, hx in CLOCK]
     itten = sorted(((lab, name, hx, *to_oklch(hx)) for lab, name, hx in ITTEN), key=lambda r: r[5])
+    miller = sorted(((lab, name, hx, *to_oklch(hx)) for lab, name, hx in MILLER), key=lambda r: r[5])
     munsell = []
     for lab, name, hx in MUNSELL:      # keep the hue angle, show at the most vivid screen color
         h = to_oklch(hx)[2]
@@ -389,8 +401,9 @@ def historic_wheel(num=16):
         munsell.append((lab, name, to_hex(L, C, h), L, C, h))
     munsell.sort(key=lambda r: r[5])
     path = lambda rows: " -- ".join("(%.1f:%.3f)" % (h, C*S) for n, name, hx, L, C, h in rows if C > 0.01)
-    styles = {"munsell": ",dash pattern=on 1.5pt off 2pt", "itten": ",dash pattern=on 5pt off 2.5pt", "clock": ""}
-    for key, rows, closed in (("munsell", munsell, True), ("itten", itten, True), ("clock", clock, False)):
+    styles = {"munsell": ",dash pattern=on 1.5pt off 2pt", "itten": ",dash pattern=on 5pt off 2.5pt", "clock": "",
+              "miller": ",dash pattern=on 7pt off 2pt on 1.5pt off 2pt"}
+    for key, rows, closed in (("munsell", munsell, True), ("itten", itten, True), ("miller", miller, True), ("clock", clock, False)):
         p = path(rows) + (" -- cycle" if closed else "")
         out.append(r"\draw[white,line width=3pt,line join=round] %s;" % p)
         out.append(r"\draw[black,line width=1.3pt,line join=round%s] %s;" % (styles[key], p))
@@ -402,9 +415,11 @@ def historic_wheel(num=16):
         marker(n, hx, L, "(%.1f:%.3f)" % (h, C*S), "diamond", "0.82cm")
     for n, name, hx, L, C, h in itten:
         marker(n, hx, L, "(%.1f:%.3f)" % (h, C*S), "rectangle", "0.56cm")
+    for n, name, hx, L, C, h in miller:
+        marker(n, hx, L, "(%.1f:%.3f)" % (h, C*S), "regular polygon,regular polygon sides=6", "0.7cm")
     for n, name, hx, L, C, h in clock:
         marker(n, hx, L, "(%.1f:%.3f)" % (h, C*S) if C > 0.01 else "(0,0)", "circle", "0.5cm")
-    x0, dy = 11.2, 0.58
+    x0, dy = 11.2, 0.47
     def table(y0, head, rows, shape, size, linestyle):
         out.append(r"\node[anchor=west,font=\sffamily\bfseries] at (%.2f,%.2f) {%s};" % (x0-0.1, y0+0.75, head))
         out.append(r"\draw[black,line width=1.3pt%s] (%.2f,%.2f) -- ++(1.6,0);" % (linestyle, x0+8.6, y0+0.75))
@@ -421,18 +436,112 @@ def historic_wheel(num=16):
                                                 "%.0f$^\\circ$" % h, "%.0f$^\\circ$" % gap)):
                 out.append(r"\node[anchor=%s,font=\sffamily\small] at (%.2f,%.2f) {%s};" % (anc, x0+dx, y, txt))
         return y0 - (len(rows)+1)*dy
-    y = table(9.6, "Itten's 12 (squares, dashed line)", itten, "rectangle", "0.46cm", styles["itten"])
-    y = table(y - 1.2, "Munsell's 10 (diamonds, dotted line)", munsell, "diamond", "0.66cm", styles["munsell"])
+    y = table(9.6, "Itten's 12, 1961 (squares, dashed line)", itten, "rectangle", "0.38cm", styles["itten"])
+    y = table(y - 1.15, "Munsell's 10, 1905 (diamonds, dotted line)", munsell, "diamond", "0.56cm", styles["munsell"])
+    y = table(y - 1.15, "Miller's 11, about 1950 (hexagons, dash-dot line)", miller,
+              "regular polygon,regular polygon sides=6", "0.5cm", styles["miller"])
     out.append(r"\draw[black,line width=1.3pt] (%.2f,%.2f) -- ++(1.6,0);" % (x0+8.6, y-0.55))
     out.append(r"\node[anchor=west,font=\sffamily\bfseries] at (%.2f,%.2f) {Clock colors (circles, solid line)};" % (x0-0.1, y-0.55))
     out.append(r"\node[anchor=north west,font=\sffamily\small,text width=10.4cm,align=left] at (%.2f,%.2f) "
                r"{Itten's colors are a common screen rendering of his printed wheel, at their true positions.\\[4pt]"
                r"Munsell's hue angles come from his middle samples (value 5, chroma 6); each is drawn at the most vivid "
                r"screen color of that hue, so the diamonds sit on the screen outline.\\[4pt]"
+               r"Miller's colors are rough estimates sampled from a video frame of a printed reconstruction; "
+               r"her hue angles are more reliable than her lightness or chroma.\\[4pt]"
                r"Clock values are in the table on diagram 11. ``Gap'' is the hue step to the next color round the wheel.};" % (x0-0.1, y-1.0))
     out.append(r"\end{tikzpicture}")
-    for label, rows in (("Itten", itten), ("Munsell", munsell)):
+    for label, rows in (("Itten", itten), ("Munsell", munsell), ("Miller", miller)):
         print(label, [(n, round(h)) for n, name, hx, L, C, h in rows])
+    return out
+
+def series_graph(num=17):
+    """The hue wheel straightened out: hue angle across, chroma up, one line per series."""
+    XS, YS = 0.08, 30.0                      # cm per degree, cm per unit of chroma
+    X, Y = (lambda h: h*XS), (lambda c: c*YS)
+    W, H = 360*XS, 0.42*YS
+    fine = [x/1000 for x in range(200, 1000)]
+    out = [r"\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]",
+           r"\node[anchor=west,font=\sffamily\bfseries\large] at (-1.6,%.2f) {%d. The hue wheel straightened out: every series as a line (OKLCH)};" % (H+2.6, num),
+           r"\node[anchor=west,font=\sffamily\small] at (-1.6,%.2f) {Across = hue angle. Up = chroma. Each dot is one color of a series, in its own color. "
+           r"Gray line: the most vivid a screen can show. Dashed gray: the most vivid any real surface can be in daylight.};" % (H+1.95)]
+    # Grid, axes and the hue strip
+    for c in (0.1, 0.2, 0.3, 0.4):
+        out.append(r"\draw[black!15,line width=0.4pt] (0,%.2f) -- (%.2f,%.2f);" % (Y(c), W, Y(c)))
+        out.append(r"\node[anchor=east,font=\sffamily\scriptsize] at (-0.15,%.2f) {%.1f};" % (Y(c), c))
+    out.append(r"\node[anchor=east,font=\sffamily\scriptsize] at (-0.15,0) {0};")
+    out.append(r"\node[font=\sffamily\small,rotate=90] at (-1.1,%.2f) {chroma};" % (H/2))
+    for h in range(0, 360, 2):
+        L, C = cusp(h+1)
+        out.append(r"\definecolor{c}{HTML}{%s}\fill[c] (%.2f,-0.1) rectangle ++(%.2f,-0.5);" % (to_hex(L, C, h+1), X(h), 2*XS+0.02))
+    out.append(r"\fill[white] (%.2f,-0.05) rectangle ++(0.1,-0.6);" % W)
+    for h in range(0, 361, 30):
+        out.append(r"\draw[black!15,line width=0.4pt] (%.2f,0) -- (%.2f,%.2f);" % (X(h), X(h), H))
+        out.append(r"\node[font=\sffamily\scriptsize] at (%.2f,-0.9) {%d$^\circ$};" % (X(h), h))
+    out.append(r"\node[font=\sffamily\small] at (%.2f,-1.45) {hue angle};" % (W/2))
+    out.append(r"\draw[line width=0.6pt] (0,%.2f) -- (0,0) -- (%.2f,0);" % (H, W))
+    # Wavelengths along the top, and the non-spectral stretch
+    for wl in (700, 600, 590, 580, 570, 560, 540, 500, 490, 480, 470, 460, 440):
+        x = X(hue_of(wl) if wl < 700 else SPECTRUM[-1][0])
+        out.append(r"\draw[line width=0.5pt] (%.2f,%.2f) -- ++(0,0.12);" % (x, H))
+        out.append(r"\node[font=\sffamily\tiny,rotate=60,anchor=west] at (%.2f,%.2f) {%d};" % (x-0.05, H+0.15, wl))
+    out.append(r"\node[anchor=west,font=\sffamily\scriptsize] at (%.2f,%.2f) {nm};" % (X(hue_of(440))+0.45, H+0.3))
+    out.append(r"\draw[line width=0.9pt] (%.2f,%.2f) -- (%.2f,%.2f);" % (X(SPECTRUM[0][0]), H+0.12, W, H+0.12))
+    out.append(r"\draw[line width=0.9pt] (0,%.2f) -- (%.2f,%.2f);" % (H+0.12, X(SPECTRUM[-1][0]), H+0.12))
+    out.append(r"\node[font=\sffamily\scriptsize\itshape] at (%.2f,%.2f) {non-spectral};" % ((X(SPECTRUM[0][0])+W)/2+0.4, H+0.4))
+    # Pure hues
+    for lab, name, h in UNIQUE:
+        out.append(r"\draw[black!55,line width=0.6pt,dash pattern=on 1pt off 1.5pt] (%.2f,0) -- (%.2f,%.2f);" % (X(h), X(h), H))
+        out.append(r"\node[circle,fill=black,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (%.2f,%.2f) {%s};"
+                   % (X(h), H-0.25, lab))
+    # Limits
+    edge = [(h+1, cusp(h+1)[1]) for h in range(0, 360, 2)]
+    out.append(r"\draw[black!40,line width=0.7pt] %s;" % " -- ".join("(%.2f,%.3f)" % (X(h), Y(c)) for h, c in edge))
+    out.append(r"\draw[black!55,line width=0.7pt,dash pattern=on 3pt off 2pt] %s;"
+               % " -- ".join("(%.2f,%.3f)" % (X(h), Y(c)) for h, c in surface_limit()))
+    # Series: (name, line color, closed loop?, [(hex, C, h)])
+    def pts(colors):
+        return sorted(((hx, to_oklch(hx)[1], to_oklch(hx)[2]) for hx in colors), key=lambda p: p[2])
+    even = sorted(((to_hex(L, C, h), C, h) for L, C, h in variants(EVEN_HUES)[2][0][1]), key=lambda p: p[2])
+    series = [("Clock colors", "000000", False, pts(hx for n, name, hx in CLOCK[1:])),
+              ("Evenly spaced hues (most vivid)", "0072B2", False, even),
+              ("Miller's 11 (estimated)", "CC79A7", True, pts(hx for lab, name, hx in MILLER)),
+              ("Itten's 12", "D55E00", True, pts(hx for lab, name, hx in ITTEN)),
+              ("Munsell's 10 (value 5, chroma 6)", "009E73", True, pts(hx for lab, name, hx in MUNSELL))]
+    for i, (name, col, closed, p) in enumerate(series):
+        out.append(r"\definecolor{s%d}{HTML}{%s}" % (i, col))
+    out.append(r"\begin{scope}")
+    out.append(r"\clip (0,0) rectangle (%.2f,%.2f);" % (W, H))
+    for i, (name, col, closed, p) in enumerate(series):
+        line = ([(p[-1][1], p[-1][2]-360)] if closed else []) + [(c, h) for hx, c, h in p] + ([(p[0][1], p[0][2]+360)] if closed else [])
+        out.append(r"\draw[s%d,line width=1.4pt,line join=round] %s;"
+                   % (i, " -- ".join("(%.2f,%.3f)" % (X(h), Y(c)) for c, h in line)))
+    out.append(r"\end{scope}")
+    for i, (name, col, closed, p) in enumerate(series):
+        for hx, c, h in p:
+            out.append(r"\definecolor{c}{HTML}{%s}\node[circle,fill=c,draw=s%d,line width=0.9pt,inner sep=0pt,minimum size=0.26cm] at (%.2f,%.3f) {};"
+                       % (hx, i, X(h), Y(c)))
+    # Labels in the right margin, level with where each line ends (spread apart so they do not collide)
+    ends = []
+    for i, (name, col, closed, p) in enumerate(series):
+        if closed:      # value where the wrapped line crosses the right edge
+            (c1, h1), (c2, h2) = (p[-1][1], p[-1][2]), (p[0][1], p[0][2]+360)
+            ends.append([Y(c1 + (c2-c1)*(360-h1)/(h2-h1)), W, i, name])
+        else:
+            ends.append([Y(p[-1][1]), X(p[-1][2]), i, name])
+    ends.sort()
+    ys = [e[0] for e in ends]
+    for k in range(1, len(ys)):
+        ys[k] = max(ys[k], ys[k-1]+0.5)
+    for (y, x, i, name), ly in zip(ends, ys):
+        out.append(r"\draw[s%d,line width=0.6pt] (%.2f,%.2f) -- (%.2f,%.2f) -- (%.2f,%.2f);" % (i, x+0.15, y, W+0.5, ly, W+0.8, ly))
+        out.append(r"\node[anchor=west,font=\sffamily\small\bfseries,text=s%d] at (%.2f,%.2f) {%s};" % (i, W+0.85, ly, name))
+    out.append(r"\node[anchor=north west,font=\sffamily\small,text width=%.1fcm,align=left] at (0,-1.9) "
+               r"{Black markers R, Y, G, B and dotted verticals: the hues people judge to be pure red, yellow, green and blue. "
+               r"Numbers along the top are the wavelength (nm) of the single-wavelength light with that hue.\\[3pt]"
+               r"Miller's colors are rough estimates sampled from a video frame of a printed reconstruction. "
+               r"Itten's are a common screen rendering of his printed wheel. Munsell's are his middle samples converted to screen colors. "
+               r"Miller, Itten and Munsell are full circles, so their lines continue off the right edge and back in on the left.};" % W)
+    out.append(r"\end{tikzpicture}")
     return out
 
 def spectrum_page(title, to_x, from_x, ticks, unit, note):
@@ -872,7 +981,7 @@ if __name__ == '__main__':
               axis_marks=[(lab, h) for lab, name, h in UNIQUE])
     hdr = ["% Generated by oklch-hue-rings.py -- do not edit by hand.",
            r"\documentclass[tikz,border=0.5in]{standalone}", r"\usetikzlibrary{shapes.geometric}", r"\begin{document}"]
-    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + landmarks_wheel() + wavelength_page() + frequency_page() + combined_wheel() + series_wheel() + lightness_disk(12) + lightness_disk(13, white_center=True) + series_wheel(14, vivid=True) + lightness_disk(15, vivid=True) + historic_wheel(16) + [r"\end{document}"]) + '\n')
+    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + landmarks_wheel() + wavelength_page() + frequency_page() + combined_wheel() + series_wheel() + lightness_disk(12) + lightness_disk(13, white_center=True) + series_wheel(14, vivid=True) + lightness_disk(15, vivid=True) + historic_wheel(16) + series_graph(17) + [r"\end{document}"]) + '\n')
     for label, d in (("page 1", d1), ("page 2", d2), ("page 2 even", d2e)):
         print(label)
         for n, name, hx, row, col, sw, dist in d:
