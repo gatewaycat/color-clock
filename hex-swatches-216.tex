@@ -1,5 +1,5 @@
 % 216 hex color swatches (the web-safe palette): six 6x6 blocks, one per
-% red level (F, C, 9 across the top; 6, 3, 0 across the bottom). Within a
+% red level (F, C, 9, 6, 3, 0), stacked top to bottom. Within a
 % block, rows step green (F, C, 9, 6, 3, 0) and columns step blue
 % (0, 3, 6, 9, C, F).
 \documentclass[tikz,border=0.5in]{standalone}
@@ -8,7 +8,7 @@
 \def\pad{0.14}  % space between swatches (cm)
 \def\gap{0.6}   % extra space between blocks (cm)
 
-\def\blocksperrow{3}
+\def\blocksperrow{1}
 \def\reds{F/255,C/204,9/153,6/102,3/51,0/0}
 \def\greens{F/255,C/204,9/153,6/102,3/51,0/0}
 \def\blues{0/0,3/51,6/102,9/153,C/204,F/255}
