@@ -145,6 +145,86 @@ def landmarks_wheel():
                       namehead="landmark", small=[to_oklch(hx) for n, name, hx in CLOCK[1:]],
                       squares={lab for lab, name, hx in SCREEN}, inner=cones, gaps=False)
 
+def combined_wheel():
+    """All the series on one wheel, each in its own lane, placed by hue only."""
+    R1, R2 = 7.5, 8.3
+    fine = [x/1000 for x in range(200, 1000)]
+    vivid = lambda h: max((max_chroma(L, h), L) for L in fine)
+    out = [r"\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]",
+           r"\node[anchor=west,font=\sffamily\bfseries\large] at (-10.3,11.6) {10. All the series on one hue wheel (OKLCH)};",
+           r"\node[anchor=west,font=\sffamily\small] at (-10.3,10.95) {Angle = hue. Each series has its own lane, "
+           r"so markers on the same spoke have the same hue. Distance from the center means nothing here.};"]
+    step = 2
+    for h in range(0, 360, step):
+        L, C = cusp(h + step/2)
+        out.append(r"\definecolor{c}{HTML}{%s}\fill[c] (%d:%.2f) arc (%d:%.1f:%.2f) -- (%.1f:%.2f) arc (%.1f:%d:%.2f) -- cycle;"
+                   % (to_hex(L, C, h + step/2), h, R1, h, h+step+0.3, R1, h+step+0.3, R2, h+step+0.3, h, R2))
+    for h in range(0, 360, 30):
+        wl = wavelength(h)
+        out.append(r"\draw[black!15,line width=0.4pt] (0,0) -- (%d:%.2f);" % (h, R1))
+        out.append(r"\node[font=\sffamily\scriptsize,align=center] at (%d:%.2f) {%d$^\circ$%s};"
+                   % (h, R2+0.6, h, r"\\%.0f nm" % wl if wl else ""))
+    h_violet, h_red = SPECTRUM[0][0], SPECTRUM[-1][0]
+    out.append(r"\draw[line width=1pt] (%.1f:%.2f) arc (%.1f:%.1f:%.2f);" % (h_violet, R2+1.3, h_violet, h_red+360, R2+1.3))
+    out.append(r"\draw[line width=1pt] (%.1f:%.2f) -- (%.1f:%.2f) (%.1f:%.2f) -- (%.1f:%.2f);"
+               % (h_violet, R2+1.1, h_violet, R2+1.5, h_red, R2+1.1, h_red, R2+1.5))
+    out.append(r"\node[font=\sffamily\scriptsize\itshape,align=center,rotate=70] at (-20:%.2f) {non-spectral hues};" % (R2+1.75))
+
+    # Each series: (lane name, radius, shape, [(label, hue, hex or None for black)])
+    clock = [(n, to_oklch(hx)[2], hx) for n, name, hx in CLOCK[1:]]
+    even = []
+    for i, h in enumerate(EVEN_HUES):
+        C, L = vivid(h)
+        even.append((str(i+1), h, to_hex(L, C, h)))
+    pure = []
+    for lab, name, h in UNIQUE:
+        C, L = vivid(h)
+        pure.append((lab, h, to_hex(L, C, h)))
+    screen = [(lab, to_oklch(hx)[2], hx) for lab, name, hx in SCREEN]
+    cones = [(lab, hue_of(wl), None) for lab, wl in CONES]
+    series = [("Clock colors", 6.7, "circle", clock), ("Evenly spaced hues", 5.6, "rectangle", even),
+              ("Pure hues", 4.5, "circle", pure), ("Screen primaries", 3.4, "rectangle", screen),
+              ("Cone peaks", 2.3, "circle", cones)]
+    for name, r, shape, items in series:
+        out.append(r"\draw[black!30,line width=0.5pt] (0,0) circle (%.2f);" % r)
+        out.append(r"\node[font=\sffamily\scriptsize\bfseries,fill=white,inner sep=2pt,rotate=70] at (340:%.2f) {%s};" % (r, name))
+    for name, r, shape, items in series:
+        for lab, h, hx in items:
+            out.append(r"\draw[black!55,line width=0.5pt] (%.1f:%.2f) -- (%.1f:%.2f);" % (h, r, h, R1))
+    for name, r, shape, items in series:
+        for lab, h, hx in items:
+            L = to_oklch(hx)[0] if hx else 0
+            out.append(r"%s\node[%s,fill=%s,draw=black,line width=0.6pt,inner sep=0pt,minimum size=%s,"
+                       r"font=\sffamily\bfseries\scriptsize,text=%s] at (%.1f:%.2f) {%s};"
+                       % (r"\definecolor{c}{HTML}{%s}" % hx if hx else "", shape, "c" if hx else "black",
+                          "0.52cm" if shape == "rectangle" else "0.6cm", "black" if L > 0.66 else "white", h, r, lab))
+    out.append(r"\node[circle,fill=white,draw=black,line width=0.6pt,inner sep=0pt,minimum size=0.6cm,"
+               r"font=\sffamily\bfseries\scriptsize] at (0,0) {12};")
+    # Table: hue of every marker, lane by lane
+    x0, y = 11.2, 7.6
+    names = {n: name for n, name, hx in CLOCK}
+    names.update({lab: name for lab, name, h in UNIQUE})
+    names.update({lab: name for lab, name, hx in SCREEN})
+    names.update({lab: "%s cone, %d nm" % (lab, wl) for lab, wl in CONES})
+    for sname, r, shape, items in series:
+        out.append(r"\node[anchor=west,font=\sffamily\bfseries\small] at (%.2f,%.2f) {%s};" % (x0, y, sname))
+        y -= 0.2
+        per_row = 4
+        for i, (lab, h, hx) in enumerate(items):
+            cx, cy = x0 + (i % per_row)*2.6, y - 0.55*(i//per_row + 1)
+            L = to_oklch(hx)[0] if hx else 0
+            out.append(r"%s\node[%s,fill=%s,draw=black,line width=0.5pt,inner sep=0pt,minimum size=0.42cm,"
+                       r"font=\sffamily\bfseries\tiny,text=%s] at (%.2f,%.2f) {%s};"
+                       % (r"\definecolor{c}{HTML}{%s}" % hx if hx else "", shape, "c" if hx else "black",
+                          "black" if L > 0.66 else "white", cx+0.2, cy, lab))
+            out.append(r"\node[anchor=west,font=\sffamily\small] at (%.2f,%.2f) {%.0f$^\circ$};" % (cx+0.5, cy, h))
+        y -= 0.55*((len(items)-1)//per_row + 1) + 0.75
+    out.append(r"\node[anchor=north west,font=\sffamily\small,text width=10.2cm,align=left] at (%.2f,%.2f) "
+               r"{White (12) has no hue and sits at the center.\\[4pt]Evenly spaced hues and pure hues are shown "
+               r"at the most vivid screen color of that hue.};" % (x0-0.1, y+0.3))
+    out.append(r"\end{tikzpicture}")
+    return out
+
 def spectrum_page(title, to_x, from_x, ticks, unit, note):
     """The spectrum from red (left) to violet (right), 30 cm wide.
     to_x: wavelength (nm) -> cm; from_x: the inverse; ticks: [(label, cm)]."""
@@ -576,7 +656,7 @@ if __name__ == '__main__':
               axis_marks=[(lab, h) for lab, name, h in UNIQUE])
     hdr = ["% Generated by oklch-hue-rings.py -- do not edit by hand.",
            r"\documentclass[tikz,border=0.5in]{standalone}", r"\begin{document}"]
-    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + landmarks_wheel() + wavelength_page() + frequency_page() + [r"\end{document}"]) + '\n')
+    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + landmarks_wheel() + wavelength_page() + frequency_page() + combined_wheel() + [r"\end{document}"]) + '\n')
     for label, d in (("page 1", d1), ("page 2", d2), ("page 2 even", d2e)):
         print(label)
         for n, name, hx, row, col, sw, dist in d:
