@@ -41,17 +41,80 @@ def cusp(h):
     """Lightness and chroma of the most vivid in-gamut color of a hue."""
     return max((max_chroma(L/200, h), L/200) for L in range(40, 200))[::-1]
 
+CMF = [  # CIE 1931 2-degree observer: (nm, x, y, z), 5 nm steps
+    (380, 0.00137, 4e-05, 0.00645), (385, 0.00224, 6e-05, 0.01055), (390, 0.00424, 0.00012, 0.02005),
+    (395, 0.00765, 0.00022, 0.03621), (400, 0.01431, 0.0004, 0.06785), (405, 0.02319, 0.00064, 0.1102),
+    (410, 0.04351, 0.00121, 0.2074), (415, 0.07763, 0.00218, 0.3713), (420, 0.13438, 0.004, 0.6456),
+    (425, 0.21477, 0.0073, 1.03905), (430, 0.2839, 0.0116, 1.3856), (435, 0.3285, 0.01684, 1.62296),
+    (440, 0.34828, 0.023, 1.74706), (445, 0.34806, 0.0298, 1.7826), (450, 0.3362, 0.038, 1.77211),
+    (455, 0.3187, 0.048, 1.7441), (460, 0.2908, 0.06, 1.6692), (465, 0.2511, 0.0739, 1.5281),
+    (470, 0.19536, 0.09098, 1.28764), (475, 0.1421, 0.1126, 1.0419), (480, 0.09564, 0.13902, 0.81295),
+    (485, 0.05795, 0.1693, 0.6162), (490, 0.03201, 0.20802, 0.46518), (495, 0.0147, 0.2586, 0.3533),
+    (500, 0.0049, 0.323, 0.272), (505, 0.0024, 0.4073, 0.2123), (510, 0.0093, 0.503, 0.1582),
+    (515, 0.0291, 0.6082, 0.1117), (520, 0.06327, 0.71, 0.07825), (525, 0.1096, 0.7932, 0.05725),
+    (530, 0.1655, 0.862, 0.04216), (535, 0.22575, 0.91485, 0.02984), (540, 0.2904, 0.954, 0.0203),
+    (545, 0.3597, 0.9803, 0.0134), (550, 0.43345, 0.99495, 0.00875), (555, 0.51205, 1.0, 0.00575),
+    (560, 0.5945, 0.995, 0.0039), (565, 0.6784, 0.9786, 0.00275), (570, 0.7621, 0.952, 0.0021),
+    (575, 0.8425, 0.9154, 0.0018), (580, 0.9163, 0.87, 0.00165), (585, 0.9786, 0.8163, 0.0014),
+    (590, 1.0263, 0.757, 0.0011), (595, 1.0567, 0.6949, 0.001), (600, 1.0622, 0.631, 0.0008),
+    (605, 1.0456, 0.5668, 0.0006), (610, 1.0026, 0.503, 0.00034), (615, 0.9384, 0.4412, 0.00024),
+    (620, 0.85445, 0.381, 0.00019), (625, 0.7514, 0.321, 0.0001), (630, 0.6424, 0.265, 5e-05),
+    (635, 0.5419, 0.217, 3e-05), (640, 0.4479, 0.175, 2e-05), (645, 0.3608, 0.1382, 1e-05),
+    (650, 0.2835, 0.107, -0.0), (655, 0.2187, 0.0816, 0.0), (660, 0.1649, 0.061, 0.0),
+    (665, 0.1212, 0.04458, 0.0), (670, 0.0874, 0.032, 0.0), (675, 0.0636, 0.0232, 0.0),
+    (680, 0.04677, 0.017, 0.0), (685, 0.0329, 0.01192, 0.0), (690, 0.0227, 0.00821, 0.0),
+    (695, 0.01584, 0.00572, 0.0), (700, 0.01136, 0.0041, 0.0), (705, 0.00811, 0.00293, 0.0),
+    (710, 0.00579, 0.00209, 0.0), (715, 0.00411, 0.00148, 0.0), (720, 0.0029, 0.00105, 0.0),
+    (725, 0.00205, 0.00074, 0.0), (730, 0.00144, 0.00052, 0.0),
+]
+
+def oklab_hue(X, Y, Z):
+    l = 0.8189330101*X + 0.3618667424*Y - 0.1288597137*Z
+    m = 0.0329845436*X + 0.9293118715*Y + 0.0361456387*Z
+    s = 0.0482003018*X + 0.2643662691*Y + 0.6338517070*Z
+    l, m, s = (math.copysign(abs(v)**(1/3), v) for v in (l, m, s))
+    return math.degrees(math.atan2(0.0259040371*l + 0.7827717662*m - 0.8086757660*s,
+                                   1.9779984951*l - 2.4285922050*m + 0.4505937099*s)) % 360
+
+# OKLCH hue of each single wavelength; falls steadily from violet (~298) to red (~20).
+SPECTRUM = [(oklab_hue(x, y, z), w) for w, x, y, z in CMF if 400 <= w <= 700]
+
+def wavelength(h):
+    """Wavelength (nm) of the spectral light with OKLCH hue h, or None if no
+    single wavelength has that hue (the purples and magentas)."""
+    for (h1, w1), (h2, w2) in zip(SPECTRUM, SPECTRUM[1:]):
+        if h2 <= h <= h1 and h1 > h2:
+            return w1 + (w2-w1)*(h1-h)/(h1-h2)
+    return None
+
 W = 1.2  # swatch size (cm)
 
 def page(title, sub, lhead, rhead, rowdata):
     """rowdata: list of (left label, right label, bold, [(L, C, h) per hue])."""
     out = [r"\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]",
-           r"\node[anchor=west,font=\sffamily\bfseries\large] at (0,1.9) {%s};" % title,
-           r"\node[anchor=west,font=\sffamily\small] at (0,1.25) {%s};" % sub,
+           r"\node[anchor=west,font=\sffamily\bfseries\large] at (0,2.6) {%s};" % title,
+           r"\node[anchor=west,font=\sffamily\small] at (0,1.95) {%s};" % sub,
+           r"\node[anchor=east,font=\sffamily\bfseries\small] at (-0.2,1.0) {$\approx$ nm};",
            r"\node[anchor=east,font=\sffamily\bfseries\small] at (-0.2,0.35) {%s};" % lhead,
            r"\node[anchor=west,font=\sffamily\bfseries\small] at (%.2f,0.35) {%s};" % (NH*W+0.2, rhead)]
+    nonspec = []
     for k in range(NH):
         out.append(r"\node[font=\sffamily\scriptsize] at (%.2f,0.35) {%d$^\circ$};" % (k*W+W/2, k*360//NH))
+        wl = wavelength(k*360/NH)
+        if wl is None:
+            nonspec.append(k)
+        else:
+            out.append(r"\node[font=\sffamily\scriptsize] at (%.2f,1.0) {%.0f};" % (k*W+W/2, wl))
+    # Bracket each run of adjacent hues that no single wavelength produces.
+    runs = []
+    for k in nonspec:
+        if runs and runs[-1][1] == k-1: runs[-1][1] = k
+        else: runs.append([k, k])
+    for a, b in runs:
+        out.append(r"\draw[line width=0.8pt] (%.2f,0.75) -- ++(0,0.5) (%.2f,0.75) -- ++(0,0.5) (%.2f,1.0) -- (%.2f,1.0);"
+                   % (a*W+0.08, (b+1)*W-0.08, a*W+0.08, (b+1)*W-0.08))
+        out.append(r"\node[fill=white,inner sep=2pt,font=\sffamily\scriptsize\itshape] at (%.2f,1.0) {non-spectral};"
+                   % ((a+b+1)*W/2))
     for j, (left, right, bold, cols) in enumerate(rowdata):
         y = -j*W
         f = r"\sffamily\small" + (r"\bfseries" if bold else "")
