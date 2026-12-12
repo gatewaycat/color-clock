@@ -458,21 +458,22 @@ def series_graph(num=17, lightness=False):
     """The hue wheel straightened out: hue angle across, chroma (or lightness)
     up, one line per series."""
     XS = 0.08                                # cm per degree
-    top, YS = (1.0, 12.6) if lightness else (0.42, 30.0)   # axis maximum, cm per unit
+    # Axis minimum and maximum, cm per unit. No series goes below lightness 0.4, so that axis starts there.
+    base, top, YS = (0.4, 1.0, 21.0) if lightness else (0.0, 0.42, 30.0)
     what = "lightness" if lightness else "chroma"
-    X, Y = (lambda h: h*XS), (lambda c: c*YS)
-    W, H = 360*XS, top*YS
+    X, Y = (lambda h: h*XS), (lambda c: (c-base)*YS)
+    W, H = 360*XS, (top-base)*YS
     fine = [x/1000 for x in range(200, 1000)]
     out = [r"\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]",
            r"\node[anchor=west,font=\sffamily\bfseries\large] at (-1.6,%.2f) {%d. The hue wheel straightened out: %s of every series (OKLCH)};" % (H+2.6, num, what),
            r"\node[anchor=west,font=\sffamily\small] at (-1.6,%.2f) {Across = hue angle. Up = %s. Each dot is one color of a series, in its own color. %s};"
-           % (H+1.95, what, "Gray line: the lightness at which a screen shows each hue most vividly." if lightness else
+           % (H+1.95, what, "Gray line: the lightness at which a screen shows each hue most vividly. The lightness axis starts at 0.4." if lightness else
               "Gray line: the most vivid a screen can show. Dashed gray: the most vivid any real surface can be in daylight.")]
     # Grid, axes and the hue strip
-    for c in ((0.2, 0.4, 0.6, 0.8, 1.0) if lightness else (0.1, 0.2, 0.3, 0.4)):
+    for c in ((0.5, 0.6, 0.7, 0.8, 0.9, 1.0) if lightness else (0.1, 0.2, 0.3, 0.4)):
         out.append(r"\draw[black!15,line width=0.4pt] (0,%.2f) -- (%.2f,%.2f);" % (Y(c), W, Y(c)))
         out.append(r"\node[anchor=east,font=\sffamily\scriptsize] at (-0.15,%.2f) {%.1f};" % (Y(c), c))
-    out.append(r"\node[anchor=east,font=\sffamily\scriptsize] at (-0.15,0) {0};")
+    out.append(r"\node[anchor=east,font=\sffamily\scriptsize] at (-0.15,0) {%s};" % ("%.1f" % base if base else "0"))
     out.append(r"\node[font=\sffamily\small,rotate=90] at (-1.1,%.2f) {%s};" % (H/2, what))
     for h in range(0, 360, 2):
         L, C = cusp(h+1)
