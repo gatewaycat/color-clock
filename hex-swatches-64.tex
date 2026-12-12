@@ -6,6 +6,12 @@
 \def\pad{0.14}  % space between swatches (cm)
 \def\gap{0.6}   % extra space between blocks (cm)
 
+% Swatches closest (CIEDE2000) to the 12 color clock colors, with clock number.
+\def\hl#1#2{\expandafter\def\csname hl@#1\endcsname{#2}}
+\hl{FFF}{12} \hl{F00}{1}  \hl{F50}{2}  \hl{FA0}{3}
+\hl{FF0}{4}  \hl{5A0}{5}  \hl{050}{6}  \hl{0AA}{7}
+\hl{0AF}{8}  \hl{05F}{9}  \hl{00F}{10} \hl{50F}{11}
+
 \begin{document}
 \begin{tikzpicture}[x=1cm,y=1cm]
 \pgfmathsetmacro{\step}{\cell+\pad}
@@ -22,6 +28,13 @@
         (\x,\y) rectangle ++(\cell,-\cell);
       \node[text=\txt,font=\sffamily\bfseries]
         at (\x+\cell/2,\y-\cell/2) {\R\G\B};
+      \ifcsname hl@\R\G\B\endcsname
+        \draw[line width=2.2pt,black]
+          (\x+0.04,\y-0.04) rectangle ++(\cell-0.08,-\cell+0.08);
+        \node[circle,fill=black,draw=white,line width=0.6pt,text=white,inner sep=0pt,minimum size=0.42cm,
+              font=\sffamily\bfseries\scriptsize]
+          at (\x+\cell-0.27,\y-0.27) {\csname hl@\R\G\B\endcsname};
+      \fi
     }
   }
 }
