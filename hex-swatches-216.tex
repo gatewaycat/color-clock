@@ -1,37 +1,36 @@
-% 180 hex color swatches: six blocks of 5 rows x 6 columns, one block per
-% red level (F, C, 9, 6, 3, 0). Within a block, rows step green
-% (F, C, 6, 3, 0 -- no 9) and columns step blue (0, 3, 6, 9, C, F).
+% 216 hex color swatches (the web-safe palette): six 6x6 blocks, one per
+% red level (F, C, 9 across the top; 6, 3, 0 across the bottom). Within a
+% block, rows step green (F, C, 9, 6, 3, 0) and columns step blue
+% (0, 3, 6, 9, C, F).
 \documentclass[tikz,border=0.5in]{standalone}
 
 \def\cell{1.4}  % swatch size (cm)
 \def\pad{0.14}  % space between swatches (cm)
 \def\gap{0.6}   % extra space between blocks (cm)
 
-% Digit/value lists. Add 9/153 to \greens (between C and 6) for the full
-% 216-color web-safe set; also change \nrows to 6.
+\def\blocksperrow{3}
 \def\reds{F/255,C/204,9/153,6/102,3/51,0/0}
-\def\greens{F/255,C/204,6/102,3/51,0/0}
+\def\greens{F/255,C/204,9/153,6/102,3/51,0/0}
 \def\blues{0/0,3/51,6/102,9/153,C/204,F/255}
-\def\nrows{5}
 
 % Swatches closest (CIEDE2000) to the 12 color clock colors, with clock number.
 \def\hl#1#2{\expandafter\def\csname hl@#1\endcsname{#2}}
-\hl{FFF}{12} \hl{C00}{1}  \hl{F60}{2}  \hl{FC6}{3}
-\hl{FF0}{4}  \hl{9C0}{5}  \hl{060}{6}  \hl{0CC}{7}
-\hl{069}{8}  \hl{03F}{9}  \hl{33C}{10} \hl{63C}{11}
+\hl{FFF}{12} \hl{C00}{1}  \hl{F60}{2}  \hl{F90}{3}
+\hl{FF0}{4}  \hl{9C0}{5}  \hl{093}{6}  \hl{099}{7}
+\hl{39C}{8}  \hl{03F}{9}  \hl{33C}{10} \hl{63C}{11}
 
 \begin{document}
 \begin{tikzpicture}[x=1cm,y=1cm]
 \pgfmathsetmacro{\step}{\cell+\pad}
-\pgfmathsetmacro{\block}{\nrows*\cell+(\nrows-1)*\pad+\gap}
+\pgfmathsetmacro{\block}{6*\cell+5*\pad+\gap}
 \foreach \R/\r [count=\i from 0] in \reds {
   \foreach \G/\g [count=\j from 0] in \greens {
     \foreach \B/\b [count=\k from 0] in \blues {
       \definecolor{sw}{RGB}{\r,\g,\b}
       \pgfmathsetmacro{\lum}{0.2126*\r+0.7152*\g+0.0722*\b}
       \pgfmathsetmacro{\txt}{\lum>115 ? "black" : "white"}
-      \pgfmathsetmacro{\x}{\k*\step}
-      \pgfmathsetmacro{\y}{-\i*\block-\j*\step}
+      \pgfmathsetmacro{\x}{mod(\i,\blocksperrow)*\block+\k*\step}
+      \pgfmathsetmacro{\y}{-floor(\i/\blocksperrow)*\block-\j*\step}
       \filldraw[fill=sw,draw=black!25,line width=0.4pt]
         (\x,\y) rectangle ++(\cell,-\cell);
       \node[text=\txt,font=\sffamily\bfseries]
