@@ -572,6 +572,66 @@ def series_graph(num=17, lightness=False):
     out.append(r"\end{tikzpicture}")
     return out
 
+def hue_slices(num=19):
+    """One panel per clock hue: every lightness and chroma a screen can show at that hue."""
+    XS, YS = 20.0, 8.0                       # cm per unit chroma, cm per unit lightness
+    CM = 0.34                                # chroma axis maximum
+    PW, PH, GX, GY = CM*XS, YS, 2.0, 2.6     # panel size and gaps
+    BOX = (0.60, 0.75, 0.08, 0.12)           # trial shared band: L low, L high, C low, C high
+    cols = 4
+    top = 3*PH + 2*GY
+    out = [r"\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]",
+           r"\node[anchor=west,font=\sffamily\bfseries\large] at (-0.9,%.2f) {%d. The lightness--chroma space of each clock hue (OKLCH, sRGB gamut)};" % (top+2.3, num),
+           r"\node[anchor=west,font=\sffamily\small] at (-0.9,%.2f) {Each panel holds one hue angle fixed and shows every color a screen can make with it. "
+           r"Up = lightness (black to white). Across = chroma (gray to vivid).};" % (top+1.65)]
+    for i, (n, name, hx) in enumerate(CLOCK[1:]):
+        L0, C0, h = to_oklch(hx)
+        Lc, Cc = cusp(h)
+        ox, oy = (i % cols)*(PW+GX), top - PH - (i//cols)*(PH+GY)
+        out.append(r"\begin{scope}[shift={(%.2f,%.2f)}]" % (ox, oy))
+        out.append(r"\node[anchor=south west,font=\sffamily\bfseries\small,inner sep=0pt] at (0,%.2f) {%s\quad %s\quad %.0f$^\circ$};" % (PH+0.25, n, name, h))
+        for k in range(2, 100):              # one row of cells per 0.01 of lightness
+            L = (k+0.5)/100
+            m = max_chroma(L, h)
+            c = 0.0
+            while c < m - 1e-9:
+                w = min(0.01, m-c)
+                out.append(r"\definecolor{c}{HTML}{%s}\fill[c] (%.3f,%.3f) rectangle ++(%.3f,%.3f);"
+                           % (to_hex(L, min(c+0.005, m), h), c*XS, k/100*YS, w*XS+0.01, YS/100+0.01))
+                c += 0.01
+        out.append(r"\draw[black!55,line width=0.4pt] (0,0) rectangle (%.2f,%.2f);" % (PW, PH))
+        for c in (0, 0.1, 0.2, 0.3):
+            out.append(r"\draw[black!55,line width=0.4pt] (%.2f,0) -- ++(0,-0.1) node[anchor=north,font=\sffamily\tiny,inner sep=1.5pt] {%s};" % (c*XS, "%.1f" % c if c else "0"))
+        for L in (0, 0.2, 0.4, 0.6, 0.8, 1.0):
+            out.append(r"\draw[black!55,line width=0.4pt] (0,%.2f) -- ++(-0.1,0) node[anchor=east,font=\sffamily\tiny,inner sep=1.5pt] {%s};" % (L*YS, "%.1f" % L if L else "0"))
+        # trial shared band
+        b = (BOX[2]*XS, BOX[0]*YS, BOX[3]*XS, BOX[1]*YS)
+        out.append(r"\draw[white,line width=1.4pt] (%.2f,%.2f) rectangle (%.2f,%.2f);" % b)
+        out.append(r"\draw[black,line width=0.6pt,dash pattern=on 2pt off 1.2pt] (%.2f,%.2f) rectangle (%.2f,%.2f);" % b)
+        # most vivid point and the clock color
+        out.append(r"\node[diamond,fill=white,draw=black,line width=0.5pt,inner sep=0pt,minimum size=0.24cm] at (%.3f,%.3f) {};" % (Cc*XS, Lc*YS))
+        out.append(r"\definecolor{c}{HTML}{%s}\node[circle,fill=c,draw=white,line width=1.6pt,inner sep=0pt,minimum size=0.36cm] at (%.3f,%.3f) {};" % (hx, C0*XS, L0*YS))
+        out.append(r"\node[circle,draw=black,line width=0.6pt,inner sep=0pt,minimum size=0.36cm] at (%.3f,%.3f) {};" % (C0*XS, L0*YS))
+        out.append(r"\node[anchor=north west,font=\sffamily\scriptsize,inner sep=0pt,align=left] at (0,-0.55) "
+                   r"{clock \texttt{%s}: $L$ %.2f, $C$ %.2f\\[1pt]most vivid \texttt{%s}: $L$ %.2f, $C$ %.2f};" % (hx, L0, C0, to_hex(Lc, Cc, h), Lc, Cc))
+        out.append(r"\end{scope}")
+    # legend in the twelfth slot
+    ox, oy = 3*(PW+GX), top - PH - 2*(PH+GY)
+    out.append(r"\begin{scope}[shift={(%.2f,%.2f)}]" % (ox, oy))
+    out.append(r"\node[circle,fill=black!30,draw=black,line width=0.6pt,inner sep=0pt,minimum size=0.36cm] at (0.3,%.2f) {};" % (PH-0.4))
+    out.append(r"\node[anchor=west,font=\sffamily\small,text width=%.1fcm,align=left] at (0.7,%.2f) {the clock color as it is now};" % (PW-0.7, PH-0.4))
+    out.append(r"\node[diamond,fill=white,draw=black,line width=0.5pt,inner sep=0pt,minimum size=0.24cm] at (0.3,%.2f) {};" % (PH-1.3))
+    out.append(r"\node[anchor=west,font=\sffamily\small,text width=%.1fcm,align=left] at (0.7,%.2f) {the most vivid color of that hue};" % (PW-0.7, PH-1.3))
+    out.append(r"\draw[black,line width=0.6pt,dash pattern=on 2pt off 1.2pt] (0.08,%.2f) rectangle ++(0.44,0.44);" % (PH-2.5))
+    out.append(r"\node[anchor=north west,font=\sffamily\small,text width=%.1fcm,align=left] at (0.7,%.2f) "
+               r"{a trial band shared by all 11 hues: lightness %.2f--%.2f, chroma %.2f--%.2f. Colors drawn from inside it differ only in hue.};"
+               % (PW-0.7, PH-2.0, BOX[0], BOX[1], BOX[2], BOX[3]))
+    out.append(r"\node[anchor=north west,font=\sffamily\small,text width=%.1fcm,align=left] at (0,%.2f) "
+               r"{Every panel uses the same axes, so the shapes can be compared directly. The right-hand edge is the limit of the screen.};" % (PW, PH-4.3))
+    out.append(r"\end{scope}")
+    out += [r"\end{tikzpicture}", ""]
+    return out
+
 def spectrum_page(title, to_x, from_x, ticks, unit, note):
     """The spectrum from red (left) to violet (right), 30 cm wide.
     to_x: wavelength (nm) -> cm; from_x: the inverse; ticks: [(label, cm)]."""
@@ -1017,7 +1077,7 @@ if __name__ == '__main__':
               axis_marks=[(lab, h) for lab, name, h in UNIQUE])
     hdr = ["% Generated by oklch-hue-rings.py -- do not edit by hand.",
            r"\documentclass[tikz,border=0.5in]{standalone}", r"\usetikzlibrary{shapes.geometric}", r"\begin{document}"]
-    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + landmarks_wheel() + wavelength_page() + frequency_page() + combined_wheel() + series_wheel() + lightness_disk(12) + lightness_disk(13, white_center=True) + series_wheel(14, vivid=True) + lightness_disk(15, vivid=True) + historic_wheel(16) + series_graph(17) + series_graph(18, lightness=True) + [r"\end{document}"]) + '\n')
+    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + landmarks_wheel() + wavelength_page() + frequency_page() + combined_wheel() + series_wheel() + lightness_disk(12) + lightness_disk(13, white_center=True) + series_wheel(14, vivid=True) + lightness_disk(15, vivid=True) + historic_wheel(16) + series_graph(17) + series_graph(18, lightness=True) + hue_slices(19) + [r"\end{document}"]) + '\n')
     for label, d in (("page 1", d1), ("page 2", d2), ("page 2 even", d2e)):
         print(label)
         for n, name, hx, row, col, sw, dist in d:
