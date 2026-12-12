@@ -749,13 +749,23 @@ def fine_max(num=21, step=5):
             marks.setdefault((j, k), []).append(num_)
             print("  fine2 %2s %-10s %s -> L %.2f hue %d  distance %.3f" % (num_, name, hx, data[j][k][0], hues[k], d))
         return marks
-    for (j, k), nums in nearest(CLOCK).items():
+    cm, em = nearest(CLOCK), nearest([(str(i+1), "even", to_hex(*c)) for i, c in enumerate(variants(EVEN_HUES)[2][0][1])])
+    # Outline the whole column of every marked swatch: solid for clock colors, dashed for evenly spaced hues.
+    colbot = ytop(len(data)-1) - FH
+    for k in sorted({k for j, k in em}):
+        box = "(%.3f,-0.05) rectangle (%.3f,%.2f);" % (k*CW+0.08, (k+1)*CW-0.08, colbot+0.05)
+        out.append(r"\draw[white,line width=0.9pt] " + box)
+        out.append(r"\draw[line width=0.9pt,dash pattern=on 2.5pt off 2.5pt] " + box)
+    for k in sorted({k for j, k in cm}):
+        box = "(%.3f,0) rectangle (%.3f,%.2f);" % (k*CW+0.015, (k+1)*CW-0.015, colbot)
+        out.append(r"\draw[white,line width=1.5pt] " + box)
+        out.append(r"\draw[line width=0.8pt] " + box)
+    for (j, k), nums in cm.items():
         out.append(r"\draw[line width=1.4pt] (%.3f,%.2f) rectangle ++(%.3f,-%.2f);" % (k*CW+0.03, ytop(j)-0.03, CW-0.06, CH-0.06))
         for i, m in enumerate(nums):
             out.append(r"\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,"
                        r"font=\sffamily\bfseries\tiny] at (%.3f,%.2f) {%s};" % (k*CW+CW/2+(i-(len(nums)-1)/2)*0.4, ytop(j), m))
-    even_a = variants(EVEN_HUES)[2][0][1]
-    for (j, k), nums in nearest([(str(i+1), "even", to_hex(*c)) for i, c in enumerate(even_a)]).items():
+    for (j, k), nums in em.items():
         box = "(%.3f,%.2f) rectangle ++(%.3f,-%.2f);" % (k*CW+0.08, ytop(j)-0.1, CW-0.16, CH-0.2)
         out.append(r"\draw[white,line width=1.2pt] " + box)
         out.append(r"\draw[line width=1.2pt,dash pattern=on 2.5pt off 2.5pt] " + box)
@@ -772,6 +782,7 @@ def fine_max(num=21, step=5):
     out.append(r"\node[anchor=north west,font=\sffamily\small,align=left] at (0,%.2f) {"
                r"Solid outline, round badge on top: the swatch nearest each numbered clock color.\\[3pt]"
                r"Dashed outline, square badge below: the swatch nearest each evenly spaced hue at its most vivid (diagram 5, row A).\\[3pt]"
+               r"The whole column of each marked swatch is outlined the same way (solid or dashed), top to bottom.\\[3pt]"
                r"Matches are made within the fixed-lightness rows only, not the last row.\\[3pt]"
                r"Pointers on the top and bottom edges, lettered R, Y, G, B: the hues people judge to be pure red, yellow, green and blue "
                r"(20$^\circ$, 92$^\circ$, 163$^\circ$, 241$^\circ$).};" % (bottom-0.9))
