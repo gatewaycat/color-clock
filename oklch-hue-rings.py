@@ -225,6 +225,61 @@ def combined_wheel():
     out.append(r"\end{tikzpicture}")
     return out
 
+def series_wheel():
+    """Clock colors and evenly spaced hues on one wheel at their true chroma,
+    each series joined by a line, with the pure hues as radial lines."""
+    out, S, R1, R2 = wheel_base("11. Clock colors and evenly spaced hues on one wheel (OKLCH)")
+    clock = [(n, name, hx, *to_oklch(hx)) for n, name, hx in CLOCK]
+    even = []
+    for i, (L, C, h) in enumerate(variants(EVEN_HUES)[2][0][1]):
+        wl = wavelength(h)
+        even.append((str(i+1), r"$\approx$ %.0f nm" % wl if wl else (r"$\approx$ 700 nm" if h < 180 else "past 400 nm"),
+                     to_hex(L, C, h), L, C, h))
+    # Pure hues: radial lines, lettered on the hue ring
+    for lab, name, h in UNIQUE:
+        out.append(r"\draw[black,line width=1.1pt] (0,0) -- (%.1f:%.2f);" % (h, R1))
+        out.append(r"\node[circle,fill=black,draw=white,line width=0.6pt,text=white,inner sep=0pt,minimum size=0.5cm,"
+                   r"font=\sffamily\bfseries\scriptsize] at (%.1f:%.2f) {%s};" % (h, (R1+R2)/2, lab))
+    # A line through each series, in order
+    path = lambda rows: " -- ".join("(%.1f:%.3f)" % (h, C*S) for n, name, hx, L, C, h in rows if C > 0.01)
+    out.append(r"\draw[white,line width=3pt,line join=round] %s;" % path(even))
+    out.append(r"\draw[black,line width=1.3pt,line join=round,dash pattern=on 5pt off 2.5pt] %s;" % path(even))
+    out.append(r"\draw[white,line width=3pt,line join=round] %s;" % path(clock))
+    out.append(r"\draw[black,line width=1.3pt,line join=round] %s;" % path(clock))
+    def marker(n, hx, L, pos, shape, size):
+        out.append(r"\definecolor{c}{HTML}{%s}\node[%s,fill=c,draw=black,line width=0.6pt,inner sep=0pt,minimum size=%s,"
+                   r"font=\sffamily\bfseries\scriptsize,text=%s] at %s {%s};"
+                   % (hx, shape, size, "black" if L > 0.66 else "white", pos, n))
+    # Squares are drawn first and slightly larger, so a circle on the same spot still shows both.
+    for n, name, hx, L, C, h in even:
+        marker(n, hx, L, "(%.1f:%.3f)" % (h, C*S), "rectangle", "0.7cm")
+    for n, name, hx, L, C, h in clock:
+        marker(n, hx, L, "(%.1f:%.3f)" % (h, C*S) if C > 0.01 else "(0,0)", "circle", "0.56cm")
+    # Two tables
+    x0, dy = 11.2, 0.6
+    def table(y0, head, namehead, rows, shape, linestyle):
+        out.append(r"\node[anchor=west,font=\sffamily\bfseries] at (%.2f,%.2f) {%s};" % (x0-0.1, y0+0.75, head))
+        out.append(r"\draw[black,line width=1.3pt%s] (%.2f,%.2f) -- ++(1.6,0);" % (linestyle, x0+7.0, y0+0.75))
+        cols = [(1.0, "west", namehead), (3.3, "west", "hex"), (5.8, "east", "$L$"), (7.1, "east", "$C$"), (8.4, "east", "hue")]
+        for dx, anc, h in cols:
+            out.append(r"\node[anchor=%s,font=\sffamily\bfseries\small] at (%.2f,%.2f) {%s};" % (anc, x0+dx, y0, h))
+        out.append(r"\draw[line width=0.5pt] (%.2f,%.2f) -- ++(8.7,0);" % (x0-0.1, y0-0.32))
+        for j, (n, name, hx, L, C, h) in enumerate(rows):
+            y = y0 - (j+1)*dy - 0.05
+            marker(n, hx, L, "(%.2f,%.2f)" % (x0+0.3, y), shape, "0.44cm")
+            for (dx, anc, _), txt in zip(cols, (name, r"\texttt{%s}" % hx, "%.2f" % L, "%.2f" % C,
+                                                "%.0f$^\\circ$" % h if C > 0.01 else "--")):
+                out.append(r"\node[anchor=%s,font=\sffamily\small] at (%.2f,%.2f) {%s};" % (anc, x0+dx, y, txt))
+        return y0 - (len(rows)+1)*dy
+    y = table(9.6, "Clock colors (circles, solid line)", "color", clock, "circle", "")
+    y = table(y - 1.2, "Evenly spaced hues (squares, dashed line)", "wavelength", even, "rectangle", ",dash pattern=on 5pt off 2.5pt")
+    out.append(r"\node[anchor=north west,font=\sffamily\small,text width=9cm,align=left] at (%.2f,%.2f) "
+               r"{Evenly spaced hues are shown at their most vivid, so they sit on the screen outline.\\[4pt]"
+               r"Black radial lines R, Y, G, B: the hues people judge to be pure red, yellow, green and blue "
+               r"(20$^\circ$, 92$^\circ$, 163$^\circ$, 241$^\circ$).\\[4pt]White (12) has no hue and sits at the center.};" % (x0-0.1, y-0.3))
+    out.append(r"\end{tikzpicture}")
+    return out
+
 def spectrum_page(title, to_x, from_x, ticks, unit, note):
     """The spectrum from red (left) to violet (right), 30 cm wide.
     to_x: wavelength (nm) -> cm; from_x: the inverse; ticks: [(label, cm)]."""
@@ -451,11 +506,9 @@ def surface_limit(bin_deg=3):
     _surface_limit.extend((k*bin_deg + bin_deg/2, best[k]) for k in sorted(best))
     return _surface_limit
 
-def wheel_page(title, data, note, namehead="color", small=(), squares=(), inner=(), gaps=True):
-    """Polar plot: angle = OKLCH hue, distance from center = chroma.
-    data: (label, name, hex, L, C, h) per numbered dot; small: extra
-    unlabelled (L, C, h) colors drawn as small dots; squares: labels drawn
-    as squares; inner: (label, hue) markers just inside the hue ring."""
+def wheel_base(title):
+    """The parts every chroma wheel shares: hue ring, chroma circles, screen and
+    surface outlines, hue and wavelength labels. Returns (lines, S, R1, R2)."""
     S = 17.5            # cm per unit of chroma
     R1, R2 = 7.5, 8.3   # hue ring
     out = [r"\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]",
@@ -488,6 +541,14 @@ def wheel_page(title, data, note, namehead="color", small=(), squares=(), inner=
     out.append(r"\draw[line width=1pt] (%.1f:%.2f) -- (%.1f:%.2f) (%.1f:%.2f) -- (%.1f:%.2f);"
                % (h_violet, R2+1.1, h_violet, R2+1.5, h_red, R2+1.1, h_red, R2+1.5))
     out.append(r"\node[font=\sffamily\scriptsize\itshape,align=center,rotate=70] at (-20:%.2f) {non-spectral hues};" % (R2+1.75))
+    return out, S, R1, R2
+
+def wheel_page(title, data, note, namehead="color", small=(), squares=(), inner=(), gaps=True):
+    """Polar plot: angle = OKLCH hue, distance from center = chroma.
+    data: (label, name, hex, L, C, h) per numbered dot; small: extra
+    unlabelled (L, C, h) colors drawn as small dots; squares: labels drawn
+    as squares; inner: (label, hue) markers just inside the hue ring."""
+    out, S, R1, R2 = wheel_base(title)
     for L, C, h in small:
         out.append(r"\definecolor{c}{HTML}{%s}\node[circle,fill=c,draw=black,line width=0.4pt,inner sep=0pt,minimum size=0.3cm] at (%.1f:%.3f) {};"
                    % (to_hex(L, C, h), h, C*S))
@@ -656,7 +717,7 @@ if __name__ == '__main__':
               axis_marks=[(lab, h) for lab, name, h in UNIQUE])
     hdr = ["% Generated by oklch-hue-rings.py -- do not edit by hand.",
            r"\documentclass[tikz,border=0.5in]{standalone}", r"\begin{document}"]
-    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + landmarks_wheel() + wavelength_page() + frequency_page() + combined_wheel() + [r"\end{document}"]) + '\n')
+    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + landmarks_wheel() + wavelength_page() + frequency_page() + combined_wheel() + series_wheel() + [r"\end{document}"]) + '\n')
     for label, d in (("page 1", d1), ("page 2", d2), ("page 2 even", d2e)):
         print(label)
         for n, name, hx, row, col, sw, dist in d:
