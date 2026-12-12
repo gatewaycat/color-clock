@@ -225,11 +225,19 @@ def combined_wheel():
     out.append(r"\end{tikzpicture}")
     return out
 
-def series_wheel():
+def vivid_clock():
+    """The clock's hue angles at their most vivid: [(number, name, hex, L, C, h)], white unchanged."""
+    hs = [to_oklch(hx)[2] for n, name, hx in CLOCK[1:]]
+    a = variants(hs)[2][0][1]
+    return ([(CLOCK[0][0], CLOCK[0][1], CLOCK[0][2], *to_oklch(CLOCK[0][2]))]
+            + [(n, name, to_hex(*c), *c) for (n, name, hx), c in zip(CLOCK[1:], a)])
+
+def series_wheel(num=11, vivid=False):
     """Clock colors and evenly spaced hues on one wheel at their true chroma,
     each series joined by a line, with the pure hues as radial lines."""
-    out, S, R1, R2 = wheel_base("11. Clock colors and evenly spaced hues on one wheel (OKLCH)")
-    clock = [(n, name, hx, *to_oklch(hx)) for n, name, hx in CLOCK]
+    out, S, R1, R2 = wheel_base("%d. %s and evenly spaced hues on one wheel (OKLCH)"
+                                % (num, "Clock hues at their most vivid" if vivid else "Clock colors"))
+    clock = vivid_clock() if vivid else [(n, name, hx, *to_oklch(hx)) for n, name, hx in CLOCK]
     even = []
     for i, (L, C, h) in enumerate(variants(EVEN_HUES)[2][0][1]):
         wl = wavelength(h)
@@ -271,16 +279,20 @@ def series_wheel():
                                                 "%.0f$^\\circ$" % h if C > 0.01 else "--")):
                 out.append(r"\node[anchor=%s,font=\sffamily\small] at (%.2f,%.2f) {%s};" % (anc, x0+dx, y, txt))
         return y0 - (len(rows)+1)*dy
-    y = table(9.6, "Clock colors (circles, solid line)", "color", clock, "circle", "")
+    y = table(9.6, "Clock hues, most vivid (circles, solid line)" if vivid else "Clock colors (circles, solid line)",
+              "color", clock, "circle", "")
     y = table(y - 1.2, "Evenly spaced hues (squares, dashed line)", "wavelength", even, "rectangle", ",dash pattern=on 5pt off 2.5pt")
     out.append(r"\node[anchor=north west,font=\sffamily\small,text width=9cm,align=left] at (%.2f,%.2f) "
-               r"{Evenly spaced hues are shown at their most vivid, so they sit on the screen outline.\\[4pt]"
+               r"{%s\\[4pt]"
                r"Black radial lines R, Y, G, B: the hues people judge to be pure red, yellow, green and blue "
-               r"(20$^\circ$, 92$^\circ$, 163$^\circ$, 241$^\circ$).\\[4pt]White (12) has no hue and sits at the center.};" % (x0-0.1, y-0.3))
+               r"(20$^\circ$, 92$^\circ$, 163$^\circ$, 241$^\circ$).\\[4pt]White (12) has no hue and sits at the center.};"
+               % (x0-0.1, y-0.3, "Both series are shown at their most vivid, so both sit on the screen outline; "
+                  "the clock's hue angles are kept, but not its lightness or chroma." if vivid
+                  else "Evenly spaced hues are shown at their most vivid, so they sit on the screen outline."))
     out.append(r"\end{tikzpicture}")
     return out
 
-def lightness_disk(num, white_center=False):
+def lightness_disk(num, white_center=False, vivid=False):
     """Diagram 2 bent into a disk: angle = hue, distance from the center =
     lightness, every point as vivid as the screen allows. Black is in the
     middle and white at the rim, or the other way round with white_center."""
@@ -288,7 +300,8 @@ def lightness_disk(num, white_center=False):
     rad = (lambda L: (1-L)*R) if white_center else (lambda L: L*R)
     inner, outer = ("white", "black") if white_center else ("black", "white")
     out = [r"\begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]",
-           r"\node[anchor=west,font=\sffamily\bfseries\large] at (-10.3,11.6) {%d. Lightness disk: %s at the center, %s at the rim (OKLCH, sRGB gamut)};" % (num, inner, outer),
+           r"\node[anchor=west,font=\sffamily\bfseries\large] at (-10.3,11.6) {%d. Lightness disk%s: %s at the center, %s at the rim (OKLCH, sRGB gamut)};"
+           % (num, ", clock hues at their most vivid" if vivid else "", inner, outer),
            r"\node[anchor=west,font=\sffamily\small] at (-10.3,10.95) {Angle = hue. Distance from the center = %s. "
            % ("darkness (lightness falls from 1 at the center to 0 at the rim)" if white_center else "lightness"),
            r"Every point is the most vivid color a screen can show at that hue and lightness (diagram 2 as a disk).};"]
@@ -320,7 +333,8 @@ def lightness_disk(num, white_center=False):
         out.append(r"\draw[black,line width=1.1pt] (%.1f:%.2f) -- (%.1f:%.2f);" % (h, R-0.35, h, R+0.3))
         out.append(r"\node[circle,fill=black,text=white,inner sep=0pt,minimum size=0.46cm,font=\sffamily\bfseries\scriptsize] at (%.1f:%.2f) {%s};"
                    % (h, R+0.5 if h % 30 > 4 and h % 30 < 26 else R+1.25, lab))
-    clock = [(n_, hx, *to_oklch(hx)) for n_, name, hx in CLOCK[1:]]
+    clock = ([(n_, hx, L, C, h) for n_, name, hx, L, C, h in vivid_clock()[1:]] if vivid
+             else [(n_, hx, *to_oklch(hx)) for n_, name, hx in CLOCK[1:]])
     even = [(str(i+1), to_hex(L, C, h), L, C, h) for i, (L, C, h) in enumerate(variants(EVEN_HUES)[2][0][1])]
     path = lambda rows: " -- ".join("(%.1f:%.3f)" % (h, rad(L)) for n_, hx, L, C, h in rows)
     out.append(r"\draw[white,line width=3pt,line join=round] %s;" % path(even))
@@ -336,16 +350,18 @@ def lightness_disk(num, white_center=False):
                        % (hx, shape, size, sizes[2], "black" if L > 0.66 else "white", h, rad(L), n_))
     x0 = 11.0
     out.append(r"\draw[black,line width=1.3pt] (%.2f,6.0) -- ++(1.4,0);" % x0)
-    out.append(r"\node[anchor=west,font=\sffamily\small] at (%.2f,6.0) {Clock colors (circles), in their actual colors};" % (x0+1.6))
+    out.append(r"\node[anchor=west,font=\sffamily\small] at (%.2f,6.0) {%s};" % (x0+1.6, "Clock hues (circles), at their most vivid" if vivid else "Clock colors (circles), in their actual colors"))
     out.append(r"\draw[black,line width=1.3pt,dash pattern=on 5pt off 2.5pt] (%.2f,5.3) -- ++(1.4,0);" % x0)
     out.append(r"\node[anchor=west,font=\sffamily\small] at (%.2f,5.3) {Evenly spaced hues (squares), at their most vivid};" % (x0+1.6))
     out.append(r"\node[anchor=north west,font=\sffamily\small,text width=9.5cm,align=left] at (%.2f,4.7) "
                r"{Markers R, Y, G, B on the rim: the hues people judge to be pure red, yellow, green and blue.\\[4pt]"
                r"White (clock 12) has no hue: it is the %s. Black is the %s.\\[4pt]"
-               r"Hex, lightness, chroma and hue for both series are in the tables on diagram 11.\\[4pt]"
-               r"A clock circle that blends into the disk is as vivid as the screen allows at that hue and lightness; "
-               r"one that stands out as duller (lime, green, cyan, azure) is less vivid than it could be.};"
-               % (x0-0.1, *(("center point", "whole rim") if white_center else ("whole rim", "center point"))))
+               r"Hex, lightness, chroma and hue for both series are in the tables on diagram %d.\\[4pt]%s};"
+               % (x0-0.1, *(("center point", "whole rim") if white_center else ("whole rim", "center point")),
+                  14 if vivid else 11,
+                  "Each marker sits at the lightness where its hue is most vivid, so every marker blends into the disk behind it." if vivid
+                  else "A clock circle that blends into the disk is as vivid as the screen allows at that hue and lightness; "
+                       "one that stands out as duller (lime, green, cyan, azure) is less vivid than it could be."))
     out.append(r"\end{tikzpicture}")
     return out
 
@@ -786,7 +802,7 @@ if __name__ == '__main__':
               axis_marks=[(lab, h) for lab, name, h in UNIQUE])
     hdr = ["% Generated by oklch-hue-rings.py -- do not edit by hand.",
            r"\documentclass[tikz,border=0.5in]{standalone}", r"\begin{document}"]
-    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + landmarks_wheel() + wavelength_page() + frequency_page() + combined_wheel() + series_wheel() + lightness_disk(12) + lightness_disk(13, white_center=True) + [r"\end{document}"]) + '\n')
+    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + landmarks_wheel() + wavelength_page() + frequency_page() + combined_wheel() + series_wheel() + lightness_disk(12) + lightness_disk(13, white_center=True) + series_wheel(14, vivid=True) + lightness_disk(15, vivid=True) + [r"\end{document}"]) + '\n')
     for label, d in (("page 1", d1), ("page 2", d2), ("page 2 even", d2e)):
         print(label)
         for n, name, hx, row, col, sw, dist in d:
