@@ -365,6 +365,76 @@ def lightness_disk(num, white_center=False, vivid=False):
     out.append(r"\end{tikzpicture}")
     return out
 
+# Johannes Itten's 12-part wheel (1961), in a widely used screen rendering of his printed colors.
+ITTEN = [("Y", "yellow", "F4E500"), ("YO", "yellow-orange", "FDC60B"), ("O", "orange", "F18E1C"),
+         ("RO", "red-orange", "EA621F"), ("R", "red", "E32322"), ("RV", "red-violet", "C4037D"),
+         ("V", "violet", "6D398B"), ("BV", "blue-violet", "444E99"), ("B", "blue", "2A71B0"),
+         ("BG", "blue-green", "0696BB"), ("G", "green", "008E5B"), ("YG", "yellow-green", "8CBB26")]
+# Albert Munsell's 10 hues: each one's middle sample (value 5, chroma 6) converted to a screen color.
+MUNSELL = [("R", "5R red", "AA6765"), ("YR", "5YR yellow-red", "A46D46"), ("Y", "5Y yellow", "8E782C"),
+           ("GY", "5GY green-yellow", "6D8138"), ("G", "5G green", "3B8767"), ("BG", "5BG blue-green", "238781"),
+           ("B", "5B blue", "2D849A"), ("PB", "5PB purple-blue", "617BA2"), ("P", "5P purple", "8A7099"),
+           ("RP", "5RP red-purple", "A2697E")]
+
+def historic_wheel(num=16):
+    """Itten's 12 and Munsell's 10 on the chroma wheel, with the clock colors."""
+    out, S, R1, R2 = wheel_base("%d. Itten's 12 and Munsell's 10 on the hue wheel, with the clock colors (OKLCH)" % num)
+    fine = [x/1000 for x in range(200, 1000)]
+    clock = [(n, name, hx, *to_oklch(hx)) for n, name, hx in CLOCK]
+    itten = sorted(((lab, name, hx, *to_oklch(hx)) for lab, name, hx in ITTEN), key=lambda r: r[5])
+    munsell = []
+    for lab, name, hx in MUNSELL:      # keep the hue angle, show at the most vivid screen color
+        h = to_oklch(hx)[2]
+        C, L = max((max_chroma(L, h), L) for L in fine)
+        munsell.append((lab, name, to_hex(L, C, h), L, C, h))
+    munsell.sort(key=lambda r: r[5])
+    path = lambda rows: " -- ".join("(%.1f:%.3f)" % (h, C*S) for n, name, hx, L, C, h in rows if C > 0.01)
+    styles = {"munsell": ",dash pattern=on 1.5pt off 2pt", "itten": ",dash pattern=on 5pt off 2.5pt", "clock": ""}
+    for key, rows, closed in (("munsell", munsell, True), ("itten", itten, True), ("clock", clock, False)):
+        p = path(rows) + (" -- cycle" if closed else "")
+        out.append(r"\draw[white,line width=3pt,line join=round] %s;" % p)
+        out.append(r"\draw[black,line width=1.3pt,line join=round%s] %s;" % (styles[key], p))
+    def marker(n, hx, L, pos, shape, size):
+        out.append(r"\definecolor{c}{HTML}{%s}\node[%s,fill=c,draw=black,line width=0.6pt,inner sep=0pt,minimum size=%s,"
+                   r"font=\sffamily\bfseries\tiny,text=%s] at %s {%s};"
+                   % (hx, shape, size, "black" if L > 0.66 else "white", pos, n))
+    for n, name, hx, L, C, h in munsell:
+        marker(n, hx, L, "(%.1f:%.3f)" % (h, C*S), "diamond", "0.82cm")
+    for n, name, hx, L, C, h in itten:
+        marker(n, hx, L, "(%.1f:%.3f)" % (h, C*S), "rectangle", "0.56cm")
+    for n, name, hx, L, C, h in clock:
+        marker(n, hx, L, "(%.1f:%.3f)" % (h, C*S) if C > 0.01 else "(0,0)", "circle", "0.5cm")
+    x0, dy = 11.2, 0.58
+    def table(y0, head, rows, shape, size, linestyle):
+        out.append(r"\node[anchor=west,font=\sffamily\bfseries] at (%.2f,%.2f) {%s};" % (x0-0.1, y0+0.75, head))
+        out.append(r"\draw[black,line width=1.3pt%s] (%.2f,%.2f) -- ++(1.6,0);" % (linestyle, x0+8.6, y0+0.75))
+        cols = [(1.0, "west", "color"), (4.4, "west", "hex"), (6.9, "east", "$L$"), (8.0, "east", "$C$"),
+                (9.1, "east", "hue"), (10.3, "east", "gap")]
+        for dx, anc, h in cols:
+            out.append(r"\node[anchor=%s,font=\sffamily\bfseries\small] at (%.2f,%.2f) {%s};" % (anc, x0+dx, y0, h))
+        out.append(r"\draw[line width=0.5pt] (%.2f,%.2f) -- ++(10.5,0);" % (x0-0.1, y0-0.32))
+        for j, (n, name, hx, L, C, h) in enumerate(rows):
+            y = y0 - (j+1)*dy - 0.05
+            marker(n, hx, L, "(%.2f,%.2f)" % (x0+0.3, y), shape, size)
+            gap = (rows[(j+1) % len(rows)][5] - h) % 360
+            for (dx, anc, _), txt in zip(cols, (name, r"\texttt{%s}" % hx, "%.2f" % L, "%.2f" % C,
+                                                "%.0f$^\\circ$" % h, "%.0f$^\\circ$" % gap)):
+                out.append(r"\node[anchor=%s,font=\sffamily\small] at (%.2f,%.2f) {%s};" % (anc, x0+dx, y, txt))
+        return y0 - (len(rows)+1)*dy
+    y = table(9.6, "Itten's 12 (squares, dashed line)", itten, "rectangle", "0.46cm", styles["itten"])
+    y = table(y - 1.2, "Munsell's 10 (diamonds, dotted line)", munsell, "diamond", "0.66cm", styles["munsell"])
+    out.append(r"\draw[black,line width=1.3pt] (%.2f,%.2f) -- ++(1.6,0);" % (x0+8.6, y-0.55))
+    out.append(r"\node[anchor=west,font=\sffamily\bfseries] at (%.2f,%.2f) {Clock colors (circles, solid line)};" % (x0-0.1, y-0.55))
+    out.append(r"\node[anchor=north west,font=\sffamily\small,text width=10.4cm,align=left] at (%.2f,%.2f) "
+               r"{Itten's colors are a common screen rendering of his printed wheel, at their true positions.\\[4pt]"
+               r"Munsell's hue angles come from his middle samples (value 5, chroma 6); each is drawn at the most vivid "
+               r"screen color of that hue, so the diamonds sit on the screen outline.\\[4pt]"
+               r"Clock values are in the table on diagram 11. ``Gap'' is the hue step to the next color round the wheel.};" % (x0-0.1, y-1.0))
+    out.append(r"\end{tikzpicture}")
+    for label, rows in (("Itten", itten), ("Munsell", munsell)):
+        print(label, [(n, round(h)) for n, name, hx, L, C, h in rows])
+    return out
+
 def spectrum_page(title, to_x, from_x, ticks, unit, note):
     """The spectrum from red (left) to violet (right), 30 cm wide.
     to_x: wavelength (nm) -> cm; from_x: the inverse; ticks: [(label, cm)]."""
@@ -801,8 +871,8 @@ if __name__ == '__main__':
                      r"(20$^\circ$, 92$^\circ$, 163$^\circ$, 241$^\circ$).",
               axis_marks=[(lab, h) for lab, name, h in UNIQUE])
     hdr = ["% Generated by oklch-hue-rings.py -- do not edit by hand.",
-           r"\documentclass[tikz,border=0.5in]{standalone}", r"\begin{document}"]
-    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + landmarks_wheel() + wavelength_page() + frequency_page() + combined_wheel() + series_wheel() + lightness_disk(12) + lightness_disk(13, white_center=True) + series_wheel(14, vivid=True) + lightness_disk(15, vivid=True) + [r"\end{document}"]) + '\n')
+           r"\documentclass[tikz,border=0.5in]{standalone}", r"\usetikzlibrary{shapes.geometric}", r"\begin{document}"]
+    open('oklch-hue-rings.tex', 'w').write('\n'.join(hdr + p1 + p2 + clock_wheel() + clock_page() + even_page() + even_wheel() + landmarks_wheel() + wavelength_page() + frequency_page() + combined_wheel() + series_wheel() + lightness_disk(12) + lightness_disk(13, white_center=True) + series_wheel(14, vivid=True) + lightness_disk(15, vivid=True) + historic_wheel(16) + [r"\end{document}"]) + '\n')
     for label, d in (("page 1", d1), ("page 2", d2), ("page 2 even", d2e)):
         print(label)
         for n, name, hx, row, col, sw, dist in d:
