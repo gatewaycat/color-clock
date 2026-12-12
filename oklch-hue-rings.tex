@@ -3,7 +3,7 @@
 \begin{document}
 \begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]
 \node[anchor=west,font=\sffamily\bfseries\large] at (0,2.6) {1. Equal lightness and equal chroma (OKLCH, sRGB gamut)};
-\node[anchor=west,font=\sffamily\small] at (0,1.95) {Each row: 24 hues 15$^\circ$ apart at one lightness $L$, all at the largest chroma $C$ that every hue can reach.};
+\node[anchor=west,font=\sffamily\small] at (0,1.95) {Each row: 24 hues 15$^\circ$ apart at one lightness $L$, all at the largest chroma $C$ that every hue can reach. Outlined: the swatch nearest each numbered clock color.};
 \node[anchor=east,font=\sffamily\bfseries\small] at (-0.2,1.0) {$\approx$ nm};
 \node[anchor=east,font=\sffamily\bfseries\small] at (-0.2,0.35) {$L$ \quad $C$};
 \node[anchor=west,font=\sffamily\bfseries\small] at (29.00,0.35) {limited by hue};
@@ -753,10 +753,32 @@
 \node[font=\ttfamily\tiny,text=white] at (27.00,-16.20) {3C243A};
 \definecolor{c}{HTML}{402334}\fill[c] (27.60,-15.60) rectangle ++(1.20,-1.20);
 \node[font=\ttfamily\tiny,text=white] at (28.20,-16.20) {402334};
+\draw[line width=1.6pt] (2.43,-8.43) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (3.00,-8.40) {1};
+\draw[line width=1.6pt] (3.63,-6.03) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (4.20,-6.00) {2};
+\draw[line width=1.6pt] (6.03,-4.83) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (6.60,-4.80) {3};
+\draw[line width=1.6pt] (8.43,-2.43) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (9.00,-2.40) {4};
+\draw[line width=1.6pt] (9.63,-4.83) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (10.20,-4.80) {5};
+\draw[line width=1.6pt] (12.03,-9.63) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (12.60,-9.60) {6};
+\draw[line width=1.6pt] (15.63,-7.23) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (16.20,-7.20) {7};
+\draw[line width=1.6pt] (19.23,-8.43) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (19.80,-8.40) {8};
+\draw[line width=1.6pt] (21.63,-9.63) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (22.20,-9.60) {9};
+\draw[line width=1.6pt] (21.63,-10.83) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (22.20,-10.80) {10};
+\draw[line width=1.6pt] (22.83,-10.83) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (23.40,-10.80) {11};
 \end{tikzpicture}
 \begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]
 \node[anchor=west,font=\sffamily\bfseries\large] at (0,2.6) {2. Equal lightness, maximum chroma per hue (OKLCH, sRGB gamut)};
-\node[anchor=west,font=\sffamily\small] at (0,1.95) {Each row: one lightness $L$, every hue as vivid as the screen allows. Last row: lightness also free, so each hue is at its most vivid. Chroma is printed under each hex code; the last row also shows lightness.};
+\node[anchor=west,font=\sffamily\small] at (0,1.95) {Each row: one lightness $L$, every hue as vivid as the screen allows. Last row: lightness also free. Chroma is under each hex code; the last row also shows lightness. Outlined: the swatch nearest each numbered clock color.};
 \node[anchor=east,font=\sffamily\bfseries\small] at (-0.2,1.0) {$\approx$ nm};
 \node[anchor=east,font=\sffamily\bfseries\small] at (-0.2,0.35) {$L$};
 \node[anchor=west,font=\sffamily\bfseries\small] at (29.00,0.35) {chroma range};
@@ -1940,6 +1962,28 @@
 \node[font=\ttfamily\tiny,text=black] at (28.20,-17.10) {FE00BA};
 \node[font=\ttfamily\tiny,text=black] at (28.20,-17.40) {C 0.283};
 \node[font=\ttfamily\tiny,text=black] at (28.20,-17.70) {L 0.665};
+\draw[line width=1.6pt] (2.43,-8.43) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (3.00,-8.40) {1};
+\draw[line width=1.6pt] (3.63,-7.23) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (4.20,-7.20) {2};
+\draw[line width=1.6pt] (6.03,-3.63) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (6.60,-3.60) {3};
+\draw[line width=1.6pt] (8.43,-16.83) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (9.00,-16.80) {4};
+\draw[line width=1.6pt] (9.63,-4.83) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (10.20,-4.80) {5};
+\draw[line width=1.6pt] (12.03,-9.63) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (12.60,-9.60) {6};
+\draw[line width=1.6pt] (15.63,-7.23) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (16.20,-7.20) {7};
+\draw[line width=1.6pt] (19.23,-8.43) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (19.80,-8.40) {8};
+\draw[line width=1.6pt] (21.63,-10.83) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (22.20,-10.80) {9};
+\draw[line width=1.6pt] (22.83,-12.03) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (23.40,-12.00) {10};
+\draw[line width=1.6pt] (24.03,-12.03) rectangle ++(1.14,-1.14);
+\node[circle,fill=black,draw=white,line width=0.5pt,text=white,inner sep=0pt,minimum size=0.36cm,font=\sffamily\bfseries\tiny] at (24.60,-12.00) {11};
 \end{tikzpicture}
 \begin{tikzpicture}[x=1cm,y=1cm,font=\sffamily]
 \node[anchor=west,font=\sffamily\bfseries\large] at (-10.3,11.6) {3. The 12 clock colors on the hue wheel (OKLCH)};
