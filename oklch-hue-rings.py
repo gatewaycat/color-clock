@@ -521,6 +521,19 @@ def series_graph(num=17, lightness=False):
         series = series[:-1]
     for i, (name, col, closed, p) in enumerate(series):
         out.append(r"\definecolor{s%d}{HTML}{%s}" % (i, col))
+    if lightness:
+        # Tie lines: join each series' first color, second color, and so on (counting from red).
+        start = lambda p: min(range(len(p)), key=lambda i: (p[i][2] - 15) % 360)   # first color at or after 15 degrees
+        ordered = [p[start(p):] + p[:start(p)] for name, col, closed, p in series]
+        for k in range(max(len(o) for o in ordered)):
+            grp = sorted((o[k][2], o[k][1]) for o in ordered if k < len(o))
+            if len(grp) > 1:
+                out.append(r"\draw[black!65,line width=0.6pt,dash pattern=on 2pt off 1.2pt,line join=round] %s;"
+                           % " -- ".join("(%.2f,%.3f)" % (X(h), Y(v)) for h, v in grp))
+            # number each group just below its lowest point
+            h, v = min(grp, key=lambda g: g[1])
+            out.append(r"\node[circle,fill=white,draw=black!65,line width=0.4pt,inner sep=0pt,minimum size=0.3cm,"
+                       r"font=\sffamily\bfseries\tiny] at (%.2f,%.3f) {%d};" % (X(h), Y(v)-0.38, k+1))
     out.append(r"\begin{scope}")
     out.append(r"\clip (0,0) rectangle (%.2f,%.2f);" % (W, H))
     for i, (name, col, closed, p) in enumerate(series):
@@ -552,8 +565,10 @@ def series_graph(num=17, lightness=False):
                r"Numbers along the top are the wavelength (nm) of the single-wavelength light with that hue.\\[3pt]"
                r"Miller's colors are rough estimates sampled from a video frame of a printed reconstruction. "
                r"Itten's are a common screen rendering of his printed wheel. %s are full circles, "
-               r"so their lines continue off the right edge and back in on the left.};"
-               % (W, "Miller and Itten" if lightness else "Munsell's are his middle samples converted to screen colors. Miller, Itten and Munsell"))
+               r"so their lines continue off the right edge and back in on the left.%s};"
+               % (W, "Miller and Itten" if lightness else "Munsell's are his middle samples converted to screen colors. Miller, Itten and Munsell",
+                  r"\\[3pt]Short dashed ties join the first color of every series, the second, and so on, counting from red; "
+                  r"the small numbers say which." if lightness else ""))
     out.append(r"\end{tikzpicture}")
     return out
 
